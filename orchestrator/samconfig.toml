@@ -1,0 +1,15 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "daawat-drop-orchestrator"
+resolve_s3 = true
+s3_prefix = "daawat-drop-orchestrator"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "StageName=\"dev\""
+image_repositories = []
+
+[default.global.parameters]
+region = "ap-south-1"

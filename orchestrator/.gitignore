@@ -1,0 +1,70 @@
+# Dependencies
+node_modules/
+.npm/
+
+# TypeScript & build outputs
+/dist/
+/build/
+/out/
+*.tsbuildinfo
+
+# Testing & coverage
+/coverage/
+.nyc_output/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+!.env*.example
+env.json
+locals.json
+*.pem
+*.key
+*.crt
+.aws/
+
+# AWS SAM, CDK, Step Functions & Lambda
+.aws-sam/
+packaged.yaml
+packaged-template.yaml
+samconfig.local.toml
+cdk.out/
+.cdk.staging/
+cdk-debug.log*
+.serverless/
+.esbuild/
+.webpack/
+.localstack/
+shared-local-instance.db
+**/*.zip
+**/*.tar.gz
+
+# AWS Amplify
+.amplify/
+amplify_outputs*
+amplifyconfiguration*
+aws-exports.js
+amplify-build-config.json
+amplify-gradle-config.json
+amplifytools.xcconfig
+.secret-*
+amplify/#current-cloud-backend/
+amplify/.config/local-*
+amplify/logs/
+amplify/mock-data/
+amplify/backend/amplify-meta.json
+amplify/backend/awscloudformation/
+amplify/backend/.temp/
+
+# Logs & caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.eslintcache
+.prettiercache
+
+# OS & editor files
+.DS_Store
+Thumbs.db
