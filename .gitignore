@@ -1,21 +1,92 @@
+# Dependencies
 node_modules/
-/web-app/node_modules
-/orchestrator/node_modules
-web-app/**/node_modules
-orchestrator/**/node_modules
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.pnpm-store/
+
+# Package manager & tool caches/logs
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.eslintcache
+.prettiercache
+.turbo/
+
+# Environment variables & secrets
 .env
 .env.*
-web-app/.env
-web-app/.env.*
-orchestrator/.env
-orchestrator/.env.*
-web-app/out
-web-app/dist
-web-app/build
-web-app/coverage
-web-app/.next
+!.env.example
+!.env*.example
+*.pem
+*.key
+*.crt
+.aws/
 
-orchestrator/out
-orchestrator/dist
-orchestrator/build
-orchestrator/coverage
+# Build, TypeScript & test outputs
+dist/
+build/
+out/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Next.js (web-app)
+.next/
+web-app/next-env.d.ts
+.vercel
+
+# AWS Amplify (Gen 2 & Gen 1)
+.amplify/
+amplify_outputs*
+amplifyconfiguration*
+aws-exports.js
+amplify-build-config.json
+amplify-gradle-config.json
+amplifytools.xcconfig
+.secret-*
+**/amplify/#current-cloud-backend/
+**/amplify/.config/local-*
+**/amplify/logs/
+**/amplify/mock-data/
+**/amplify/backend/amplify-meta.json
+**/amplify/backend/awscloudformation/
+**/amplify/backend/.temp/
+
+# AWS CDK, SAM, Step Functions & Lambda
+cdk.out/
+.cdk.staging/
+cdk-debug.log*
+.aws-sam/
+packaged.yaml
+packaged-template.yaml
+samconfig.local.toml
+orchestrator/env.json
+orchestrator/locals.json
+.serverless/
+.esbuild/
+.webpack/
+.localstack/
+shared-local-instance.db
+orchestrator/**/*.zip
+orchestrator/**/*.tar.gz
+
+# Python (Lambda / scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

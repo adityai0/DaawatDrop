@@ -1,0 +1,220 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  DaawatDrop orchestrator — serverless AWS backend for winter wedding surplus
+  food rescue using HTTP API Gateway, Lambda, DynamoDB, Step Functions, and SNS.
+
+Parameters:
+  StageName:
+    Type: String
+    Default: dev
+    Description: Deployment stage name (e.g., dev, prod)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    CodeUri: .
+    Timeout: 10
+    MemorySize: 256
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref DaawatDropTable
+        ALERTS_TOPIC_ARN: !Ref SurplusAlertsTopic
+        # TODO: Set LOG_LEVEL or CORS origin env vars as needed
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # HTTP API Gateway (v2 payload format matching APIGatewayProxyHandlerV2)
+  # ---------------------------------------------------------------------------
+  DaawatDropApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref StageName
+      CorsConfiguration:
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - OPTIONS
+        AllowOrigins:
+          - '*' # TODO: Restrict to the deployed web-app origin before production
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+
+  # ---------------------------------------------------------------------------
+  # DynamoDB Table (25 RCU / 25 WCU Provisioned — stays within AWS Free Tier)
+  # ---------------------------------------------------------------------------
+  DaawatDropTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub daawat-drop-${StageName}
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        # AWS Always Free tier allows 25 RCU and 25 WCU across tables/GSIs.
+        # TODO: If adding a GSI later, split the 25 RCU/WCU budget across base + GSI.
+        ReadCapacityUnits: 25
+        WriteCapacityUnits: 25
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  # ---------------------------------------------------------------------------
+  # SNS Topic for NGO Surplus Alerts & Escalations
+  # ---------------------------------------------------------------------------
+  SurplusAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub daawat-drop-surplus-alerts-${StageName}
+      DisplayName: DaawatDrop Surplus Food Alerts
+
+  # ---------------------------------------------------------------------------
+  # Step Functions State Machine (Surplus Rescue & Escalation Orchestration)
+  # ---------------------------------------------------------------------------
+  SurplusRescueStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub daawat-drop-surplus-rescue-${StageName}
+      DefinitionUri: statemachines/surplus-rescue.asl.json
+      DefinitionSubstitutions:
+        AlertsTopicArn: !Ref SurplusAlertsTopic
+        SurplusTableName: !Ref DaawatDropTable
+        EscalateBatchFunctionArn: !GetAtt EscalateBatchFunction.Arn
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt SurplusAlertsTopic.TopicName
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+        - LambdaInvokePolicy:
+            FunctionName: !Ref EscalateBatchFunction
+
+  # ---------------------------------------------------------------------------
+  # Lambda Function Placeholders (compiled TypeScript handlers in dist/handlers/)
+  # ---------------------------------------------------------------------------
+  CreateEventFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-create-event-${StageName}
+      Handler: dist/handlers/createEvent.handler
+      Description: Registers a wedding event and initial expected headcount
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+      Events:
+        CreateEventApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DaawatDropApi
+            Path: /events
+            Method: POST
+
+  UpdateHeadcountFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-update-headcount-${StageName}
+      Handler: dist/handlers/updateHeadcount.handler
+      Description: Updates live guest headcount to forecast potential surplus
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+      Events:
+        UpdateHeadcountApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DaawatDropApi
+            Path: /events/{eventId}/headcount
+            Method: PATCH
+
+  TriggerSurplusFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-trigger-surplus-${StageName}
+      Handler: dist/handlers/triggerSurplus.handler
+      Description: Creates a surplus batch and starts the Step Functions rescue workflow
+      Environment:
+        Variables:
+          # Declared here (not in Globals) to avoid a circular dependency with the StateMachine
+          STATE_MACHINE_ARN: !Ref SurplusRescueStateMachine
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt SurplusAlertsTopic.TopicName
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt SurplusRescueStateMachine.Name
+      Events:
+        TriggerSurplusApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DaawatDropApi
+            Path: /surplus
+            Method: POST
+
+  ClaimSurplusFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-claim-surplus-${StageName}
+      Handler: dist/handlers/claimSurplus.handler
+      Description: Claims an available surplus batch atomically for an NGO
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+      Events:
+        ClaimSurplusApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DaawatDropApi
+            Path: /surplus/{batchId}/claim
+            Method: POST
+
+  GetBatchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-get-batch-${StageName}
+      Handler: dist/handlers/getBatch.handler
+      Description: Fetches surplus batch details and current claim status
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref DaawatDropTable
+      Events:
+        GetBatchApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DaawatDropApi
+            Path: /surplus/{batchId}
+            Method: GET
+
+  EscalateBatchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-escalate-batch-${StageName}
+      Handler: dist/handlers/escalateBatch.handler
+      Description: Step Functions task that escalates unclaimed surplus batches to backup NGOs
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt SurplusAlertsTopic.TopicName
+
+Outputs:
+  ApiEndpoint:
+    Description: HTTP API Gateway base URL for DaawatDrop
+    Value: !Sub https://${DaawatDropApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
+  TableName:
+    Description: DynamoDB table name
+    Value: !Ref DaawatDropTable
+  AlertsTopicArn:
+    Description: SNS topic ARN for surplus alerts
+    Value: !Ref SurplusAlertsTopic
+  StateMachineArn:
+    Description: Step Functions StateMachine ARN for surplus rescue workflow
+    Value: !Ref SurplusRescueStateMachine

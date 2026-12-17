@@ -1,0 +1,112 @@
+{
+  "Comment": "DaawatDrop surplus food rescue workflow: NotifyInitialNGO -> WaitForClaim -> CheckClaimStatus -> IsClaimed? -> EscalateToBackup / MarkExpired",
+  "StartAt": "NotifyInitialNGO",
+  "States": {
+    "NotifyInitialNGO": {
+      "Type": "Task",
+      "Comment": "Publishes an initial surplus food alert to primary NGOs via SNS",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${AlertsTopicArn}",
+        "Subject": "DaawatDrop Surplus Alert",
+        "Message.$": "States.Format('New winter wedding surplus batch {} is available for rescue claim.', $.batchId)"
+      },
+      "ResultPath": "$.initialNotification",
+      "Next": "WaitForClaim"
+    },
+    "WaitForClaim": {
+      "Type": "Wait",
+      "Comment": "TODO: Replace fixed 900s wait with SecondsPath when per-batch urgency windows are added",
+      "Seconds": 900,
+      "Next": "CheckClaimStatus"
+    },
+    "CheckClaimStatus": {
+      "Type": "Task",
+      "Comment": "Reads the current surplus batch record from DynamoDB to check claim status",
+      "Resource": "arn:aws:states:::dynamodb:getItem",
+      "Parameters": {
+        "TableName": "${SurplusTableName}",
+        "Key": {
+          "PK": {
+            "S.$": "States.Format('BATCH#{}', $.batchId)"
+          },
+          "SK": {
+            "S": "METADATA"
+          }
+        }
+      },
+      "ResultPath": "$.batchRecord",
+      "Next": "IsClaimed?"
+    },
+    "IsClaimed?": {
+      "Type": "Choice",
+      "Comment": "Routes claimed batches to success, max-escalated batches to expiration, or triggers backup escalation",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.batchRecord.Item.status.S",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.batchRecord.Item.status.S",
+              "StringEquals": "CLAIMED"
+            }
+          ],
+          "Next": "BatchClaimed"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.escalation.escalationCount",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.escalation.escalationCount",
+              "NumericGreaterThanEquals": 2
+            }
+          ],
+          "Next": "MarkExpired"
+        }
+      ],
+      "Default": "EscalateToBackup"
+    },
+    "EscalateToBackup": {
+      "Type": "Task",
+      "Comment": "Invokes escalateBatch Lambda to notify backup NGOs and increment escalationCount",
+      "Resource": "${EscalateBatchFunctionArn}",
+      "ResultPath": "$.escalation",
+      "Next": "WaitForClaim"
+    },
+    "BatchClaimed": {
+      "Type": "Succeed",
+      "Comment": "Workflow completes because an NGO claimed the surplus batch in time"
+    },
+    "MarkExpired": {
+      "Type": "Task",
+      "Comment": "TODO: Also emit expiration metrics or final notification before ending",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${SurplusTableName}",
+        "Key": {
+          "PK": {
+            "S.$": "States.Format('BATCH#{}', $.batchId)"
+          },
+          "SK": {
+            "S": "METADATA"
+          }
+        },
+        "UpdateExpression": "SET #status = :expired",
+        "ExpressionAttributeNames": {
+          "#status": "status"
+        },
+        "ExpressionAttributeValues": {
+          ":expired": {
+            "S": "EXPIRED"
+          }
+        }
+      },
+      "End": true
+    }
+  }
+}

@@ -10,6 +10,17 @@
     "doc": "docs"
   },
   "scripts": {
+    "dev:web": "npm run dev --workspace=web-app",
+    "start:web": "npm run start --workspace=web-app",
+    "build:web": "npm run build --workspace=web-app",
+    "lint:web": "npm run lint --workspace=web-app",
+    "build:orchestrator": "npm run build --workspace=orchestrator",
+    "typecheck:orchestrator": "npm run typecheck --workspace=orchestrator",
+    "test:orchestrator": "npm run test --workspace=orchestrator",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -24,5 +35,8 @@
   "bugs": {
     "url": "https://github.com/adityai0/DaawatDrop/issues"
   },
-  "homepage": "https://github.com/adityai0/DaawatDrop#readme"
+  "homepage": "https://github.com/adityai0/DaawatDrop#readme",
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
 }
