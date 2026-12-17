@@ -1,0 +1,28 @@
+{
+  "name": "DaawatDrop",
+  "version": "1.0.0",
+  "description": "",
+  "workspaces": [
+    "web-app",
+    "orchestrator"
+  ],
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adityai0/DaawatDrop.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/adityai0/DaawatDrop/issues"
+  },
+  "homepage": "https://github.com/adityai0/DaawatDrop#readme"
+}
