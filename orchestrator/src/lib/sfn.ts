@@ -2,7 +2,11 @@
  * Shared AWS Step Functions client and rescue workflow starter for DaawatDrop.
  */
 
-import { SFNClient, type StartExecutionCommandInput } from '@aws-sdk/client-sfn';
+import {
+  SFNClient,
+  StartExecutionCommand,
+  type StartExecutionCommandInput,
+} from '@aws-sdk/client-sfn';
 
 export const STATE_MACHINE_ARN = process.env.STATE_MACHINE_ARN ?? '';
 
@@ -10,7 +14,10 @@ export const sfnClient = new SFNClient({});
 
 export interface StartRescueWorkflowInput {
   batchId: string;
-  eventId: string;
+  city: string;
+  venue: string;
+  waitSeconds: number;
+  eventId?: string;
   estimatedServings?: number;
 }
 
@@ -20,22 +27,30 @@ export interface StartRescueWorkflowResult {
 }
 
 /**
- * Placeholder helper to launch the SurplusRescueStateMachine execution for a surplus batch.
+ * Launches the SurplusRescueStateMachine execution for a surplus batch.
  */
 export async function startRescueWorkflow(
   input: StartRescueWorkflowInput,
 ): Promise<StartRescueWorkflowResult> {
+  if (!STATE_MACHINE_ARN) {
+    console.warn('[sfn] STATE_MACHINE_ARN is not set; skipping Step Functions start');
+    return {
+      executionArn: '',
+      stubbed: true,
+    };
+  }
+
+  const safeBatchId = input.batchId.replace(/[^a-zA-Z0-9-_]/g, '').slice(0, 50) || 'batch';
   const params: StartExecutionCommandInput = {
     stateMachineArn: STATE_MACHINE_ARN,
-    name: `rescue-${input.batchId}-${Date.now()}`,
+    name: `rescue-${safeBatchId}-${Date.now()}`,
     input: JSON.stringify(input),
   };
 
-  // TODO: Replace stub with `const res = await sfnClient.send(new StartExecutionCommand(params));`
-  console.info('[sfn] TODO startRescueWorkflow', params);
+  const res = await sfnClient.send(new StartExecutionCommand(params));
 
   return {
-    executionArn: `arn:aws:states:local:000000000000:execution:surplus-rescue:stub-${input.batchId}`,
-    stubbed: true,
+    executionArn: res.executionArn ?? '',
+    stubbed: false,
   };
 }

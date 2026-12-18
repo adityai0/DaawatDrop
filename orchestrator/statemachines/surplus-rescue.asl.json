@@ -4,20 +4,20 @@
   "States": {
     "NotifyInitialNGO": {
       "Type": "Task",
-      "Comment": "Publishes an initial surplus food alert to primary NGOs via SNS",
+      "Comment": "Single owner of the initial surplus food SNS alert for primary NGOs",
       "Resource": "arn:aws:states:::sns:publish",
       "Parameters": {
         "TopicArn": "${AlertsTopicArn}",
         "Subject": "DaawatDrop Surplus Alert",
-        "Message.$": "States.Format('New winter wedding surplus batch {} is available for rescue claim.', $.batchId)"
+        "Message.$": "States.Format('New winter wedding surplus batch {} is available for rescue at {} ({}).', $.batchId, $.venue, $.city)"
       },
       "ResultPath": "$.initialNotification",
       "Next": "WaitForClaim"
     },
     "WaitForClaim": {
       "Type": "Wait",
-      "Comment": "TODO: Replace fixed 900s wait with SecondsPath when per-batch urgency windows are added",
-      "Seconds": 900,
+      "Comment": "Dynamic wait window controlled by triggerSurplus (e.g. 30s demo, 900s production)",
+      "SecondsPath": "$.waitSeconds",
       "Next": "CheckClaimStatus"
     },
     "CheckClaimStatus": {
@@ -40,7 +40,7 @@
     },
     "IsClaimed?": {
       "Type": "Choice",
-      "Comment": "Routes claimed batches to success, max-escalated batches to expiration, or triggers backup escalation",
+      "Comment": "Routes claimed or already-expired batches to terminal states, expires after 2 escalations, or escalates to backup NGOs",
       "Choices": [
         {
           "And": [
@@ -54,6 +54,19 @@
             }
           ],
           "Next": "BatchClaimed"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.batchRecord.Item.status.S",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.batchRecord.Item.status.S",
+              "StringEquals": "EXPIRED"
+            }
+          ],
+          "Next": "BatchExpired"
         },
         {
           "And": [
@@ -82,9 +95,13 @@
       "Type": "Succeed",
       "Comment": "Workflow completes because an NGO claimed the surplus batch in time"
     },
+    "BatchExpired": {
+      "Type": "Succeed",
+      "Comment": "Workflow completes cleanly because the surplus batch expired unclaimed"
+    },
     "MarkExpired": {
       "Type": "Task",
-      "Comment": "TODO: Also emit expiration metrics or final notification before ending",
+      "Comment": "Marks an unclaimed batch EXPIRED while guarding against a concurrent claim",
       "Resource": "arn:aws:states:::dynamodb:updateItem",
       "Parameters": {
         "TableName": "${SurplusTableName}",
@@ -96,17 +113,31 @@
             "S": "METADATA"
           }
         },
-        "UpdateExpression": "SET #status = :expired",
+        "UpdateExpression": "SET #status = :expired, GSI1PK = :gsiExpired",
+        "ConditionExpression": "#status <> :claimed",
         "ExpressionAttributeNames": {
           "#status": "status"
         },
         "ExpressionAttributeValues": {
           ":expired": {
             "S": "EXPIRED"
+          },
+          ":claimed": {
+            "S": "CLAIMED"
+          },
+          ":gsiExpired": {
+            "S.$": "States.Format('CITY#{}#EXPIRED', $.city)"
           }
         }
       },
-      "End": true
+      "Catch": [
+        {
+          "ErrorEquals": ["DynamoDB.ConditionalCheckFailedException"],
+          "ResultPath": "$.claimRace",
+          "Next": "BatchClaimed"
+        }
+      ],
+      "Next": "BatchExpired"
     }
   }
 }

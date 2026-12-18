@@ -3,28 +3,34 @@
  */
 
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda';
-import { getRecord } from '../lib/dynamo.js';
+import {
+  Keys,
+  getRecord,
+  stripDynamoKeys,
+  type DynamoGsiKey,
+  type DynamoRecordKey,
+} from '../lib/dynamo.js';
+import { HttpError, handleHttpError, jsonResponse } from '../lib/http.js';
 import type { SurplusBatch } from '../types/models.js';
 
+type SurplusBatchRecord = SurplusBatch & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
+
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
-  const batchId = event.pathParameters?.batchId ?? 'unknown-batch';
+  try {
+    const batchId = event.pathParameters?.batchId?.trim();
+    if (!batchId) {
+      throw new HttpError(400, 'Missing batchId path parameter.');
+    }
 
-  // TODO: Fetch the batch from DynamoDB and return 404 when no matching record exists
-  const batch = await getRecord<SurplusBatch & Record<string, unknown>>({
-    PK: `BATCH#${batchId}`,
-    SK: 'METADATA',
-  });
+    const record = await getRecord<SurplusBatchRecord>(Keys.batch(batchId));
+    if (!record) {
+      throw new HttpError(404, `Surplus batch ${batchId} not found.`);
+    }
 
-  return {
-    statusCode: 200,
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      message: 'Surplus batch fetched (stub)',
-      batchId,
-      batch: batch ?? {
-        batchId,
-        status: 'AVAILABLE',
-      },
-    }),
-  };
+    return jsonResponse(200, {
+      batch: stripDynamoKeys(record),
+    });
+  } catch (error) {
+    return handleHttpError(error);
+  }
 };

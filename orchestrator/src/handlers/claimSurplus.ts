@@ -1,47 +1,96 @@
 /**
- * POST /surplus/{batchId}/claim handler: lets an NGO atomically claim an available surplus batch.
+ * POST /surplus/{batchId}/claim handler: atomically locks and claims an available surplus batch for an NGO.
  */
 
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda';
-import { updateRecord } from '../lib/dynamo.js';
-import type { ClaimRequest } from '../types/models.js';
+import {
+  Keys,
+  getRecord,
+  isConditionalCheckFailed,
+  stripDynamoKeys,
+  updateRecord,
+  type DynamoGsiKey,
+  type DynamoRecordKey,
+} from '../lib/dynamo.js';
+import { HttpError, handleHttpError, jsonResponse, parseJsonBody } from '../lib/http.js';
+import type { ClaimRequest, NGO, SurplusBatch } from '../types/models.js';
+
+type SurplusBatchRecord = SurplusBatch & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
+type NgoRecord = NGO & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
-  const batchId = event.pathParameters?.batchId ?? 'unknown-batch';
-  const payload = (event.body ? JSON.parse(event.body) : {}) as Partial<ClaimRequest>;
-  const claimedAt = new Date().toISOString();
+  try {
+    const batchId = event.pathParameters?.batchId?.trim();
+    if (!batchId) {
+      throw new HttpError(400, 'Missing batchId path parameter.');
+    }
 
-  const claim: ClaimRequest = {
-    ngoId: payload.ngoId ?? 'ngo-placeholder',
-    volunteerName: payload.volunteerName,
-    volunteerPhone: payload.volunteerPhone,
-    pickupEtaMinutes: payload.pickupEtaMinutes,
-  };
+    const body = parseJsonBody<Partial<ClaimRequest> & Record<string, unknown>>(event.body);
+    const ngoId = typeof body.ngoId === 'string' ? body.ngoId.trim() : '';
+    if (!ngoId) {
+      throw new HttpError(400, 'ngoId is required.');
+    }
 
-  // TODO: Implement DynamoDB conditional write (ConditionExpression: #status IN (:available, :escalated) AND attribute_not_exists(claimedByNgoId))
-  //       to guarantee atomic first-responder locking and return HTTP 409 Conflict on ConditionalCheckFailedException.
-  await updateRecord({
-    Key: { PK: `BATCH#${batchId}`, SK: 'METADATA' },
-    UpdateExpression: 'SET #status = :claimed, claimedByNgoId = :ngoId, claimedAt = :claimedAt',
-    ExpressionAttributeNames: {
-      '#status': 'status',
-    },
-    ExpressionAttributeValues: {
-      ':claimed': 'CLAIMED',
-      ':ngoId': claim.ngoId,
-      ':claimedAt': claimedAt,
-    },
-  });
+    const existing = await getRecord<SurplusBatchRecord>(Keys.batch(batchId));
+    if (!existing) {
+      throw new HttpError(404, `Surplus batch ${batchId} not found.`);
+    }
 
-  return {
-    statusCode: 200,
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      message: 'Surplus batch claimed (stub)',
-      batchId,
-      status: 'CLAIMED',
-      claim,
-      claimedAt,
-    }),
-  };
+    const providedNgoName =
+      typeof body.ngoName === 'string' && body.ngoName.trim()
+        ? body.ngoName.trim()
+        : typeof body.claimedByNgoName === 'string' && body.claimedByNgoName.trim()
+          ? body.claimedByNgoName.trim()
+          : undefined;
+
+    let claimedByNgoName = providedNgoName;
+    if (!claimedByNgoName) {
+      const ngoRecord = await getRecord<NgoRecord>(Keys.ngo(ngoId));
+      claimedByNgoName = ngoRecord?.name ?? ngoId;
+    }
+
+    const claimedAt = new Date().toISOString();
+    const epochNow = Math.floor(Date.now() / 1000);
+
+    try {
+      const updated = await updateRecord<SurplusBatchRecord>({
+        Key: Keys.batch(batchId),
+        UpdateExpression:
+          'SET #status = :claimed, claimedByNgoId = :ngoId, claimedByNgoName = :ngoName, claimedAt = :claimedAt, updatedAt = :claimedAt, GSI1PK = :gsi1pk',
+        ConditionExpression:
+          'attribute_not_exists(claimedByNgoId) AND (#status = :available OR #status = :escalated) AND expiresAt > :epochNow',
+        ExpressionAttributeNames: {
+          '#status': 'status',
+        },
+        ExpressionAttributeValues: {
+          ':claimed': 'CLAIMED',
+          ':available': 'AVAILABLE',
+          ':escalated': 'ESCALATED',
+          ':ngoId': ngoId,
+          ':ngoName': claimedByNgoName,
+          ':claimedAt': claimedAt,
+          ':epochNow': epochNow,
+          ':gsi1pk': `CITY#${existing.city}#CLAIMED`,
+        },
+      });
+
+      if (!updated) {
+        throw new HttpError(404, `Surplus batch ${batchId} not found.`);
+      }
+
+      return jsonResponse(200, {
+        batch: stripDynamoKeys(updated),
+      });
+    } catch (error) {
+      if (isConditionalCheckFailed(error)) {
+        throw new HttpError(
+          409,
+          `Surplus batch ${batchId} has already been claimed, expired, or is no longer available.`,
+        );
+      }
+      throw error;
+    }
+  } catch (error) {
+    return handleHttpError(error);
+  }
 };

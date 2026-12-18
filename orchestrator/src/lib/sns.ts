@@ -1,8 +1,8 @@
 /**
- * Shared Amazon SNS client and placeholder alert publisher for DaawatDrop NGO notifications.
+ * Shared Amazon SNS client and alert publisher for DaawatDrop NGO notifications.
  */
 
-import { SNSClient, type PublishCommandInput } from '@aws-sdk/client-sns';
+import { PublishCommand, SNSClient, type PublishCommandInput } from '@aws-sdk/client-sns';
 
 export const ALERTS_TOPIC_ARN = process.env.ALERTS_TOPIC_ARN ?? '';
 
@@ -21,21 +21,29 @@ export interface PublishAlertResult {
 }
 
 /**
- * Placeholder helper to publish surplus availability or escalation alerts to SNS.
+ * Publishes surplus availability, escalation, or expiration alerts to SNS.
  */
 export async function publishAlert(input: PublishAlertInput): Promise<PublishAlertResult> {
+  const topicArn = input.topicArn ?? ALERTS_TOPIC_ARN;
+  if (!topicArn) {
+    console.warn('[sns] ALERTS_TOPIC_ARN is not set; skipping SNS publish');
+    return {
+      messageId: 'local-skipped',
+      stubbed: true,
+    };
+  }
+
   const params: PublishCommandInput = {
-    TopicArn: input.topicArn ?? ALERTS_TOPIC_ARN,
-    Subject: input.subject,
+    TopicArn: topicArn,
+    Subject: input.subject.slice(0, 100), // SNS Subject limit is 100 characters
     Message: input.message,
     MessageAttributes: input.attributes,
   };
 
-  // TODO: Replace stub with `const res = await snsClient.send(new PublishCommand(params));`
-  console.info('[sns] TODO publishAlert', params);
+  const res = await snsClient.send(new PublishCommand(params));
 
   return {
-    messageId: 'stub-message-id',
-    stubbed: true,
+    messageId: res.MessageId ?? '',
+    stubbed: false,
   };
 }

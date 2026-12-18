@@ -6,16 +6,35 @@ export type SurplusBatchStatus = 'AVAILABLE' | 'ESCALATED' | 'CLAIMED' | 'EXPIRE
 
 export type NgoTier = 'PRIMARY' | 'BACKUP';
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+/** Food item planned/prepared for the event */
+export interface PlannedFoodItem {
+  name: string; // e.g., "Dal Makhani", "Jeera Rice", "Gulab Jamun"
+  preparedKg: number; // Total quantity cooked
+  isVeg: boolean;
+}
+
+/** Food item left over and packaged for NGO rescue */
+export interface SurplusItem {
+  name: string;
+  surplusKg: number;
+  isVeg: boolean;
+}
+
 export interface Event {
   eventId: string;
   name: string;
   venue: string;
   city: string;
-  eventDate: string; // ISO 8601 timestamp
+  location: GeoPoint;
   expectedHeadcount: number;
   actualHeadcount?: number;
-  catererName?: string;
-  catererPhone?: string;
+  tempC?: number; // Outdoor temperature for winter portion factor
+  plannedItems: PlannedFoodItem[]; // Source of truth for surplus calculation
   createdAt: string;
   updatedAt: string;
 }
@@ -23,14 +42,20 @@ export interface Event {
 export interface SurplusBatch {
   batchId: string;
   eventId: string;
-  foodSummary: string;
-  estimatedServings: number;
-  dietaryNotes?: string;
+  venue: string; // Denormalized for NGO claim UI
+  city: string;
+  location: GeoPoint; // Directly plotted on the NGO map view
+  items: SurplusItem[]; // Structured breakdown of leftover dishes
+  totalKg: number; // Sum of surplusKg
+  estimatedServings: number; // Derived from totalKg (e.g., totalKg / 0.35 kg per meal)
   pickupWindowEnd: string; // ISO 8601 timestamp
+  expiresAt: number; // Unix epoch (seconds) for conditional check & TTL
   status: SurplusBatchStatus;
   escalationCount: number;
   claimedByNgoId?: string;
+  claimedByNgoName?: string;
   claimedAt?: string;
+  executionArn?: string; // AWS Step Functions ARN
   createdAt: string;
   updatedAt: string;
 }
@@ -40,15 +65,14 @@ export interface NGO {
   name: string;
   city: string;
   tier: NgoTier;
+  location: GeoPoint;
   contactPhone: string;
   contactEmail?: string;
-  maxCapacityServings: number;
   isActive: boolean;
 }
 
 export interface ClaimRequest {
   ngoId: string;
-  volunteerName?: string;
-  volunteerPhone?: string;
+  ngoName?: string;
   pickupEtaMinutes?: number;
 }
