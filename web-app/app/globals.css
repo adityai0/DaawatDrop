@@ -34,34 +34,53 @@
 
 :root {
   color-scheme: light;
-  --background: #FAFAFA;
-  --foreground: #09090B;
-  --card: #FFFFFF;
-  --card-foreground: #09090B;
-  --popover: #FFFFFF;
-  --popover-foreground: #09090B;
-  --primary: #D97706;
-  --primary-foreground: #FFFFFF;
-  --secondary: #F4F4F5;
-  --secondary-foreground: #09090B;
-  --muted: #F4F4F5;
-  --muted-foreground: #71717A;
-  --accent: #F4F4F5;
-  --accent-foreground: #09090B;
-  --destructive: #B91C1C;
-  --border: #E4E4E7;
-  --input: #E4E4E7;
-  --ring: #D97706;
+  --background: #fafafa;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #d97706;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #09090b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --accent: #f4f4f5;
+  --accent-foreground: #09090b;
+  --destructive: #b91c1c;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #d97706;
   --radius: 0.2rem;
 }
 
 @layer base {
-  * { @apply border-border outline-ring/50; }
-  html { background: var(--background); }
-  body { @apply bg-background text-foreground; }
-  button, input, select, textarea { border-radius: 0.2rem; }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    background: var(--background);
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    border-radius: 0.2rem;
+  }
 }
 
-.font-display { font-family: var(--font-poppins), sans-serif; }
-:focus-visible { outline: 2px solid #D97706; outline-offset: 2px; }
-::selection { background: #FDE8C8; color: #09090B; }
+.font-display {
+  font-family: var(--font-poppins), sans-serif;
+}
+:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+}
+::selection {
+  background: #fde8c8;
+  color: #09090b;
+}
