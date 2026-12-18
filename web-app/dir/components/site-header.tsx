@@ -15,7 +15,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 h-14 border-b border-zinc-200 bg-white">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link className="flex items-center gap-2 font-semibold tracking-tight text-zinc-950" href="/" aria-label="FeastLoop home">
-          <span aria-hidden="true" className="grid size-7 place-items-center bg-amber-600 text-xs font-bold text-white">DS</span>
+          <span aria-hidden="true" className="grid size-7 place-items-center bg-amber-600 text-xs font-bold text-white">DSy</span>
           DawatSync
         </Link>
         <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-2">
