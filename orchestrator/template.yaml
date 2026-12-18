@@ -2,17 +2,30 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
   DaawatDrop orchestrator — serverless AWS backend for winter wedding surplus
-  food rescue using HTTP API Gateway, Lambda, DynamoDB, Step Functions, and SNS.
+  food rescue using HTTP API Gateway, Lambda, DynamoDB, Step Functions, and Amazon SES.
 
 Parameters:
   StageName:
     Type: String
     Default: dev
     Description: Deployment stage name (e.g., dev, prod)
+  SesSenderEmail:
+    Type: String
+    Default: ''
+    Description: Verified sender email address in Amazon SES (ap-south-1)
+  FrontendBaseUrl:
+    Type: String
+    Default: http://localhost:3000
+    Description: Public frontend base URL for signed claim links (no trailing slash)
+  ClaimLinkSecret:
+    Type: String
+    NoEcho: true
+    Default: daawatdrop-dev-secret
+    Description: HMAC secret used to sign and verify per-NGO claim links
 
 Globals:
   Function:
-    Runtime: nodejs22.x
+    Runtime: nodejs26.x
     CodeUri: .
     Timeout: 10
     MemorySize: 256
@@ -22,8 +35,9 @@ Globals:
       Variables:
         TABLE_NAME: !Ref DaawatDropTable
         GSI1_NAME: GSI1
-        ALERTS_TOPIC_ARN: !Ref SurplusAlertsTopic
-        # TODO: Set LOG_LEVEL or CORS origin env vars as needed
+        SES_SENDER_EMAIL: !Ref SesSenderEmail
+        FRONTEND_BASE_URL: !Ref FrontendBaseUrl
+        CLAIM_LINK_SECRET: !Ref ClaimLinkSecret
 
 Resources:
   # ---------------------------------------------------------------------------
@@ -86,15 +100,6 @@ Resources:
             WriteCapacityUnits: 5
 
   # ---------------------------------------------------------------------------
-  # SNS Topic for NGO Surplus Alerts & Escalations
-  # ---------------------------------------------------------------------------
-  SurplusAlertsTopic:
-    Type: AWS::SNS::Topic
-    Properties:
-      TopicName: !Sub daawat-drop-surplus-alerts-${StageName}
-      DisplayName: DaawatDrop Surplus Food Alerts
-
-  # ---------------------------------------------------------------------------
   # Step Functions State Machine (Surplus Rescue & Escalation Orchestration)
   # ---------------------------------------------------------------------------
   SurplusRescueStateMachine:
@@ -103,12 +108,9 @@ Resources:
       Name: !Sub daawat-drop-surplus-rescue-${StageName}
       DefinitionUri: statemachines/surplus-rescue.asl.json
       DefinitionSubstitutions:
-        AlertsTopicArn: !Ref SurplusAlertsTopic
         SurplusTableName: !Ref DaawatDropTable
         EscalateBatchFunctionArn: !GetAtt EscalateBatchFunction.Arn
       Policies:
-        - SNSPublishMessagePolicy:
-            TopicName: !GetAtt SurplusAlertsTopic.TopicName
         - LambdaInvokePolicy:
             FunctionName: !Ref EscalateBatchFunction
         - Statement:
@@ -243,6 +245,12 @@ Resources:
             TableName: !Ref DaawatDropTable
         - StepFunctionsExecutionPolicy:
             StateMachineName: !GetAtt SurplusRescueStateMachine.Name
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
       Events:
         TriggerSurplusApi:
           Type: HttpApi
@@ -290,12 +298,16 @@ Resources:
     Properties:
       FunctionName: !Sub daawat-drop-escalate-batch-${StageName}
       Handler: dist/handlers/escalateBatch.handler
-      Description: Step Functions task that escalates unclaimed surplus batches to backup NGOs
+      Description: Step Functions task that escalates unclaimed surplus batches to backup NGOs via Amazon SES
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref DaawatDropTable
-        - SNSPublishMessagePolicy:
-            TopicName: !GetAtt SurplusAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
 
 Outputs:
   ApiEndpoint:
@@ -304,9 +316,6 @@ Outputs:
   TableName:
     Description: DynamoDB table name
     Value: !Ref DaawatDropTable
-  AlertsTopicArn:
-    Description: SNS topic ARN for surplus alerts
-    Value: !Ref SurplusAlertsTopic
   StateMachineArn:
     Description: Step Functions StateMachine ARN for surplus rescue workflow
     Value: !Ref SurplusRescueStateMachine

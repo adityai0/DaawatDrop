@@ -8,20 +8,34 @@ import {
   Keys,
   getRecord,
   putRecord,
+  queryByGsi,
   updateRecord,
   type DynamoGsiKey,
   type DynamoRecordKey,
 } from '../lib/dynamo.js';
+import { buildClaimUrl, sendSurplusEmail } from '../lib/email.js';
 import { HttpError, handleHttpError, jsonResponse, parseJsonBody } from '../lib/http.js';
 import { calculateSuggestedSurplus } from '../lib/portionMath.js';
 import { startRescueWorkflow } from '../lib/sfn.js';
-import type { Event, SurplusBatch, SurplusItem } from '../types/models.js';
+import type { Event, NGO, SurplusBatch, SurplusItem } from '../types/models.js';
 
 type EventRecord = Event & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
+type NgoRecord = NGO & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
 type SurplusBatchRecord = SurplusBatch &
   DynamoRecordKey &
   Required<DynamoGsiKey> &
   Record<string, unknown>;
+
+function getNgoEmail(ngo: NGO & Record<string, unknown>): string | undefined {
+  const raw =
+    typeof ngo.contactEmail === 'string'
+      ? ngo.contactEmail
+      : typeof ngo.email === 'string'
+        ? ngo.email
+        : undefined;
+  const trimmed = raw?.trim();
+  return trimmed && trimmed.includes('@') ? trimmed : undefined;
+}
 
 const DEFAULT_PICKUP_WINDOW_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_WAIT_SECONDS = 30;
@@ -153,29 +167,78 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
 
     await putRecord(record, 'attribute_not_exists(PK)');
 
-    // NotifyInitialNGO in Step Functions owns the initial SNS surplus alert
+    // Query active PRIMARY NGOs in the event city and send each a unique signed SES claim link
+    const primaryNgos = await queryByGsi<NgoRecord>(`NGO#${parentEvent.city}`, 'PRIMARY');
+    const primaryRecipients = primaryNgos
+      .filter((ngo) => ngo.isActive !== false)
+      .map((ngo) => ({ ngo, email: getNgoEmail(ngo) }))
+      .filter((entry): entry is { ngo: NgoRecord; email: string } => Boolean(entry.email));
+
+    const emailResults = await Promise.allSettled(
+      primaryRecipients.map(({ ngo, email }) =>
+        sendSurplusEmail({
+          toEmail: email,
+          ngoName: ngo.name,
+          batchId,
+          eventName: parentEvent.name,
+          venue: parentEvent.venue,
+          city: parentEvent.city,
+          totalKg,
+          estimatedServings,
+          items,
+          pickupWindowEnd,
+          claimUrl: buildClaimUrl(batchId, ngo.ngoId),
+          isEscalation: false,
+        }),
+      ),
+    );
+
+    const notifiedNgoIds = primaryRecipients
+      .filter((_, idx) => {
+        const result = emailResults[idx];
+        return result?.status === 'fulfilled' && result.value.sent;
+      })
+      .map(({ ngo }) => ngo.ngoId);
+    const notifiedCount = notifiedNgoIds.length;
+
+    // Start Step Functions escalation timer after dispatching initial PRIMARY NGO SES emails
     const workflow = await startRescueWorkflow({
       batchId,
       city: parentEvent.city,
       venue: parentEvent.venue,
       waitSeconds,
+      eventId,
+      estimatedServings,
+      notifiedCount,
+      notifiedNgoIds,
     });
 
-    if (workflow.executionArn) {
+    if (workflow.executionArn || notifiedNgoIds.length > 0) {
       const updatedAt = new Date().toISOString();
+      const setClauses = ['updatedAt = :updatedAt'];
+      const expressionValues: Record<string, unknown> = { ':updatedAt': updatedAt };
+
+      if (workflow.executionArn) {
+        setClauses.push('executionArn = :executionArn');
+        expressionValues[':executionArn'] = workflow.executionArn;
+        batch.executionArn = workflow.executionArn;
+      }
+
+      if (notifiedNgoIds.length > 0) {
+        setClauses.push('notifiedNgoIds = :notifiedNgoIds');
+        expressionValues[':notifiedNgoIds'] = notifiedNgoIds;
+        batch.notifiedNgoIds = notifiedNgoIds;
+      }
+
       await updateRecord({
         Key: Keys.batch(batchId),
-        UpdateExpression: 'SET executionArn = :executionArn, updatedAt = :updatedAt',
-        ExpressionAttributeValues: {
-          ':executionArn': workflow.executionArn,
-          ':updatedAt': updatedAt,
-        },
+        UpdateExpression: `SET ${setClauses.join(', ')}`,
+        ExpressionAttributeValues: expressionValues,
       });
-      batch.executionArn = workflow.executionArn;
       batch.updatedAt = updatedAt;
     }
 
-    return jsonResponse(201, { batch });
+    return jsonResponse(201, { batch, notifiedCount, notifiedNgoIds });
   } catch (error) {
     return handleHttpError(error);
   }

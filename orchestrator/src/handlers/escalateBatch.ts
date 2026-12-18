@@ -12,11 +12,23 @@ import {
   type DynamoGsiKey,
   type DynamoRecordKey,
 } from '../lib/dynamo.js';
-import { publishAlert } from '../lib/sns.js';
-import type { NGO, SurplusBatch, SurplusBatchStatus } from '../types/models.js';
+import { buildClaimUrl, sendSurplusEmail } from '../lib/email.js';
+import type { Event, NGO, SurplusBatch, SurplusBatchStatus } from '../types/models.js';
 
+type EventRecord = Event & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
 type SurplusBatchRecord = SurplusBatch & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
 type NgoRecord = NGO & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
+
+function getNgoEmail(ngo: NGO & Record<string, unknown>): string | undefined {
+  const raw =
+    typeof ngo.contactEmail === 'string'
+      ? ngo.contactEmail
+      : typeof ngo.email === 'string'
+        ? ngo.email
+        : undefined;
+  const trimmed = raw?.trim();
+  return trimmed && trimmed.includes('@') ? trimmed : undefined;
+}
 
 export interface EscalationTaskInput {
   batchId: string;
@@ -31,6 +43,7 @@ export interface EscalationTaskOutput {
   batchId: string;
   status: SurplusBatchStatus;
   escalationCount: number;
+  escalatedNgoIds: string[];
 }
 
 export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async (event) => {
@@ -49,6 +62,7 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
       batchId,
       status: batch.status,
       escalationCount: batch.escalationCount,
+      escalatedNgoIds: batch.escalatedNgoIds ?? [],
     };
   }
 
@@ -81,23 +95,81 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
         batchId,
         status: latest?.status ?? 'CLAIMED',
         escalationCount: latest?.escalationCount ?? batch.escalationCount,
+        escalatedNgoIds: latest?.escalatedNgoIds ?? batch.escalatedNgoIds ?? [],
       };
     }
     throw error;
   }
 
   const escalationCount = updated?.escalationCount ?? batch.escalationCount + 1;
-  const backupNgos = await queryByGsi<NgoRecord>(`NGO#${batch.city}`, 'BACKUP');
-  const activeBackups = backupNgos.filter((ngo) => ngo.isActive).length;
+  const [backupNgos, parentEvent] = await Promise.all([
+    queryByGsi<NgoRecord>(`NGO#${batch.city}`, 'BACKUP'),
+    getRecord<EventRecord>(Keys.event(batch.eventId)).catch(() => null),
+  ]);
 
-  await publishAlert({
-    subject: `DaawatDrop Backup Escalation #${escalationCount}: ${batch.city}`,
-    message: `Surplus batch ${batchId} (${batch.totalKg} kg at ${batch.venue}, ${batch.city}) remains unclaimed; escalating to backup NGOs (${activeBackups} active).`,
-  });
+  const activeBackups = backupNgos.filter((ngo) => ngo.isActive !== false);
+  const backupRecipients = activeBackups
+    .map((ngo) => ({ ngo, email: getNgoEmail(ngo) }))
+    .filter((entry): entry is { ngo: NgoRecord; email: string } => Boolean(entry.email));
+
+  const emailResults = await Promise.allSettled(
+    backupRecipients.map(({ ngo, email }) =>
+      sendSurplusEmail({
+        toEmail: email,
+        ngoName: ngo.name,
+        batchId,
+        eventName: parentEvent?.name ?? batch.venue,
+        venue: batch.venue,
+        city: batch.city,
+        totalKg: batch.totalKg,
+        estimatedServings: batch.estimatedServings,
+        items: batch.items,
+        pickupWindowEnd: batch.pickupWindowEnd,
+        claimUrl: buildClaimUrl(batchId, ngo.ngoId),
+        isEscalation: true,
+        escalationCount,
+      }),
+    ),
+  );
+
+  const newlyEscalatedIds = backupRecipients
+    .filter((_, idx) => {
+      const result = emailResults[idx];
+      return result?.status === 'fulfilled' && result.value.sent;
+    })
+    .map(({ ngo }) => ngo.ngoId);
+
+  const escalatedNgoIds = Array.from(
+    new Set([...(updated?.escalatedNgoIds ?? batch.escalatedNgoIds ?? []), ...newlyEscalatedIds]),
+  );
+
+  if (newlyEscalatedIds.length > 0) {
+    try {
+      await updateRecord({
+        Key: Keys.batch(batchId),
+        UpdateExpression: 'SET escalatedNgoIds = :escalatedNgoIds, updatedAt = :updatedAt',
+        ConditionExpression: '#status <> :claimed AND #status <> :expired',
+        ExpressionAttributeNames: {
+          '#status': 'status',
+        },
+        ExpressionAttributeValues: {
+          ':escalatedNgoIds': escalatedNgoIds,
+          ':updatedAt': new Date().toISOString(),
+          ':claimed': 'CLAIMED',
+          ':expired': 'EXPIRED',
+        },
+      });
+    } catch (error) {
+      if (!isConditionalCheckFailed(error)) {
+        throw error;
+      }
+    }
+  }
 
   return {
     batchId,
     status: 'ESCALATED',
     escalationCount,
+    escalatedNgoIds,
   };
 };

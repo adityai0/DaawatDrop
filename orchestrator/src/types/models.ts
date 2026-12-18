@@ -56,6 +56,8 @@ export interface SurplusBatch {
   claimedByNgoName?: string;
   claimedAt?: string;
   executionArn?: string; // AWS Step Functions ARN
+  notifiedNgoIds?: string[]; // Primary NGOs emailed via SES on batch trigger
+  escalatedNgoIds?: string[]; // Backup NGOs emailed via SES on escalation
   createdAt: string;
   updatedAt: string;
 }
@@ -75,4 +77,5 @@ export interface ClaimRequest {
   ngoId: string;
   ngoName?: string;
   pickupEtaMinutes?: number;
+  sig?: string;
 }

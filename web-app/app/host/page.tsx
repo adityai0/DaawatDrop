@@ -1,389 +1,331 @@
 'use client';
 
-import { useState } from 'react';
-import { SiteHeader } from '@/components/site-header';
-import { createEvent, triggerSurplus } from '@/lib/api';
-import type { CreateEventPayload, DawatEvent, EventType, SurplusDetails } from '@/lib/types';
-import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Switch } from '@/components/ui/switch';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Textarea } from '@/components/ui/textarea';
-import { CalendarClock, Check, CloudSun, Info, Send, Snowflake } from 'lucide-react';
+  ArrowRight,
+  Building2,
+  CalendarDays,
+  MapPin,
+  Package,
+  RefreshCw,
+  Utensils,
+} from 'lucide-react';
+import { StatusBadge } from '@/components/status-badge';
+import { BRAND_PRIMARY_BTN_CLASS, BRAND_SECONDARY_BTN_CLASS } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorBanner } from '@/components/ui/error-banner';
+import { BatchGridSkeleton, KpiStripSkeleton } from '@/components/ui/skeletons';
+import { getEvents, getNgos, getSurplusBatches } from '@/lib/api';
+import type { Event, NGO, SurplusBatch } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
-const dishData = [
-  { dish: 'Dal Makhani', base: 32, unit: 'kg', plates: 0.16 },
-  { dish: 'Paneer Tikka', base: 28, unit: 'kg', plates: 0.14 },
-  { dish: 'Jeera Rice', base: 40, unit: 'kg', plates: 0.2 },
-  { dish: 'Gajar ka Halwa', base: 18, unit: 'kg', plates: 0.09 },
-  { dish: 'Hot Chai / Coffee', base: 36, unit: 'L', plates: 0.18 },
-];
-const eventTypes: EventType[] = ['Winter Wedding', 'House Party', 'Community Dinner / Langar'];
+function HostOverviewContent() {
+  const [events, setEvents] = useState<Event[]>([]);
+  const [ngos, setNgos] = useState<NGO[]>([]);
+  const [batches, setBatches] = useState<SurplusBatch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-export default function HostPage() {
-  const [city, setCity] = useState('Jabalpur');
-  const [guests, setGuests] = useState(200);
-  const [eventType, setEventType] = useState<EventType>('Winter Wedding');
-  const [adults, setAdults] = useState(70);
-  const [kids, setKids] = useState(20);
-  const [elders, setElders] = useState(10);
-  const [demoMode, setDemoMode] = useState(false);
-  const [event, setEvent] = useState<DawatEvent | null>(null);
-  const [notice, setNotice] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [summary, setSummary] = useState('Dal makhani, paneer tikka & jeera rice');
-  const [portions, setPortions] = useState(45);
-  const [deadline, setDeadline] = useState('');
-  const [address, setAddress] = useState('');
-  const [saving, setSaving] = useState(false);
+  const refreshData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [evts, ngoList, available, escalated] = await Promise.all([
+        getEvents(),
+        getNgos('Jabalpur'),
+        getSurplusBatches('Jabalpur', 'AVAILABLE'),
+        getSurplusBatches('Jabalpur', 'ESCALATED'),
+      ]);
+      setEvents(evts);
+      setNgos(ngoList);
+      setBatches([...available, ...escalated]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load overview metrics.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const submitForecast = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const payload: CreateEventPayload = {
-      city,
-      guests,
-      eventType,
-      ageMix: { adults, kids, elders },
-      demoMode,
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      getEvents(),
+      getNgos('Jabalpur'),
+      getSurplusBatches('Jabalpur', 'AVAILABLE'),
+      getSurplusBatches('Jabalpur', 'ESCALATED'),
+    ])
+      .then(([evts, ngoList, available, escalated]) => {
+        if (cancelled) return;
+        setEvents(evts);
+        setNgos(ngoList);
+        setBatches([...available, ...escalated]);
+        setError('');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Failed to load overview metrics.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
-    const created = await createEvent(payload);
-    setEvent(created);
-    setNotice(
-      demoMode
-        ? 'Forecast saved. EventBridge demo surplus check scheduled for 60 seconds.'
-        : 'Forecast saved. Your EventBridge surplus check is scheduled.',
-    );
-  };
+  }, []);
 
-  const submitSurplus = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!event) return;
-    setSaving(true);
-    const payload: SurplusDetails = {
-      summary,
-      portions,
-      pickupDeadline: deadline || 'Today, 10:30 PM',
-      address,
-    };
-    const result = await triggerSurplus(event.id, payload);
-    setNotice(result.message);
-    setDialogOpen(false);
-    setSaving(false);
-  };
-
-  const inputClass =
-    'mt-1.5 h-10 w-full border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600';
+  const totalOpenKg = useMemo(
+    () => Number(batches.reduce((sum, b) => sum + b.totalKg, 0).toFixed(1)),
+    [batches],
+  );
 
   return (
-    <>
-      <SiteHeader />
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
-              Host workspace / winter 2026
+    <div className="w-full">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#E2EBE5] bg-[#EDF5F0] px-4 py-6 sm:flex-row sm:items-end sm:px-6 sm:py-8 lg:px-10">
+        <div>
+          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#14532D]">
+            HOST CONSOLE / OVERVIEW
+          </span>
+          <h1 className="mt-1.5 text-[clamp(1.65rem,3vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#141815]">
+            Operations Summary
+          </h1>
+          <p className="mt-1 text-[clamp(0.9rem,1.05vw,1.05rem)] leading-relaxed text-[#526057]">
+            Manage winter wedding events, registered NGOs, and live Step Functions rescue batches.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void refreshData()}
+          className={cn(
+            BRAND_SECONDARY_BTN_CLASS,
+            'inline-flex h-9 items-center gap-2 px-3.5 font-mono text-xs',
+          )}
+        >
+          <RefreshCw size={13} strokeWidth={1.75} /> Refresh
+        </button>
+      </div>
+
+      {/* KPI Strip */}
+      {loading ? (
+        <KpiStripSkeleton columns={4} className="border-x-0 border-t-0" />
+      ) : (
+        <div className="grid grid-cols-1 divide-y divide-[#E2EBE5] border-b border-[#E2EBE5] bg-[#FFFFFF] sm:grid-cols-2 sm:divide-x xl:grid-cols-4 xl:divide-y-0">
+          <div className="p-4 sm:p-5 lg:px-7">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+              <span>Events</span>
+              <CalendarDays size={14} strokeWidth={1.75} className="text-[#14532D]" />
+            </div>
+            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
+              {events.length}
             </p>
-            <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight">
-              Event planner
-            </h1>
           </div>
-          <div className="flex items-center gap-2 text-sm text-zinc-500">
-            <Snowflake size={16} className="text-amber-700" /> Weather-aware portions
+          <div className="p-4 sm:p-5 lg:px-7">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+              <span>Open Batches</span>
+              <Package size={14} strokeWidth={1.75} className="text-[#14532D]" />
+            </div>
+            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
+              {batches.length}
+            </p>
+          </div>
+          <div className="p-4 sm:p-5 lg:px-7">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+              <span>Verified NGOs</span>
+              <Building2 size={14} strokeWidth={1.75} className="text-[#14532D]" />
+            </div>
+            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
+              {ngos.length}
+            </p>
+          </div>
+          <div className="p-4 sm:p-5 lg:px-7">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+              <span>Open Surplus</span>
+              <Utensils size={14} strokeWidth={1.75} className="text-[#14532D]" />
+            </div>
+            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#14532D]">
+              {totalOpenKg} kg
+            </p>
           </div>
         </div>
-        {notice && (
-          <div
-            role="status"
-            className="mb-5 flex items-start gap-3 border border-emerald-200 bg-white px-4 py-3 text-sm text-emerald-800"
-          >
-            <Check className="mt-0.5" size={17} />
-            {notice}
-          </div>
+      )}
+
+      <div className="w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+        {error && (
+          <ErrorBanner message={error} onRetry={() => void refreshData()} className="mb-6" />
         )}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="border border-zinc-200 bg-white p-5 sm:p-6 lg:col-span-5">
-            <div className="mb-5 border-b border-zinc-200 pb-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-zinc-500">
-                01 · Configure
-              </p>
-              <h2 className="font-display mt-2 text-xl font-semibold">Event details</h2>
+
+        <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 lg:gap-6">
+          <Link
+            href="/host/events"
+            className="flex items-center justify-between border border-[#E2EBE5] bg-[#FFFFFF] p-4 transition-colors hover:border-[#14532D] sm:p-5"
+          >
+            <div>
+              <p className="font-mono text-[11px] uppercase text-[#14532D]">CRUD</p>
+              <p className="mt-1 font-semibold text-[#141815]">Manage Events</p>
             </div>
-            <form onSubmit={submitForecast} className="flex flex-col gap-4">
-              <label className="text-sm font-medium">
-                City
-                <input
-                  className={inputClass}
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  required
-                />
-              </label>
-              <label className="text-sm font-medium">
-                Guest count
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={guests}
-                  onChange={(e) => setGuests(Number(e.target.value))}
-                  required
-                />
-              </label>
-              <label className="text-sm font-medium">
-                Event type
-                <select
-                  className={inputClass}
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value as EventType)}
-                >
-                  {eventTypes.map((type) => (
-                    <option key={type}>{type}</option>
-                  ))}
-                </select>
-              </label>
-              <fieldset className="border-t border-zinc-200 pt-4">
-                <legend className="mb-3 text-sm font-medium">
-                  Age mix <span className="font-normal text-zinc-500">· portion adjustment</span>
-                </legend>
-                <div className="flex flex-col gap-3">
-                  {[
-                    ['Adults', adults, setAdults],
-                    ['Kids', kids, setKids],
-                    ['Elders', elders, setElders],
-                  ].map(([label, value, setValue]) => (
-                    <label
-                      key={label as string}
-                      className="grid grid-cols-[1fr_4rem] items-center gap-3 text-sm text-zinc-700"
-                    >
-                      <span className="flex items-center justify-between">
-                        {label as string}
-                        <span className="font-mono text-xs text-zinc-500">{value as number}%</span>
-                        <input
-                          aria-label={`${label} percentage`}
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={value as number}
-                          onChange={(e) =>
-                            (setValue as (n: number) => void)(Number(e.target.value))
-                          }
-                          className="sr-only"
-                        />
-                      </span>
-                      <input
-                        aria-label={`${label} percentage value`}
-                        className="h-9 w-16 border border-zinc-200 px-2 text-right text-sm"
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={value as number}
-                        onChange={(e) => (setValue as (n: number) => void)(Number(e.target.value))}
-                      />
-                    </label>
-                  ))}
-                </div>
-                <p className="mt-2 text-xs text-zinc-500">Mix total: {adults + kids + elders}%</p>
-              </fieldset>
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-4">
-                <div>
-                  <label htmlFor="demo-mode" className="text-sm font-medium">
-                    Demo Mode (60s EventBridge Alert)
-                  </label>
-                  <p className="mt-1 max-w-xs text-xs leading-5 text-zinc-500">
-                    Triggers the surplus-check SNS alert in 1 minute for live demos.
-                  </p>
-                </div>
-                <Switch id="demo-mode" checked={demoMode} onCheckedChange={setDemoMode} />
-              </div>
-              <Button
-                type="submit"
-                className="mt-1 h-11 w-full rounded-sm bg-amber-600 text-white hover:bg-amber-700"
+            <ArrowRight size={16} strokeWidth={1.75} className="text-[#14532D]" />
+          </Link>
+          <Link
+            href="/host/ngos"
+            className="flex items-center justify-between border border-[#E2EBE5] bg-[#FFFFFF] p-4 transition-colors hover:border-[#14532D] sm:p-5"
+          >
+            <div>
+              <p className="font-mono text-[11px] uppercase text-[#14532D]">DIRECTORY</p>
+              <p className="mt-1 font-semibold text-[#141815]">Manage NGOs</p>
+            </div>
+            <ArrowRight size={16} strokeWidth={1.75} className="text-[#14532D]" />
+          </Link>
+          <Link
+            href="/host/batches"
+            className="flex items-center justify-between border border-[#E2EBE5] bg-[#FFFFFF] p-4 transition-colors hover:border-[#14532D] sm:p-5"
+          >
+            <div>
+              <p className="font-mono text-[11px] uppercase text-[#14532D]">WORKFLOW</p>
+              <p className="mt-1 font-semibold text-[#141815]">Surplus Batches</p>
+            </div>
+            <ArrowRight size={16} strokeWidth={1.75} className="text-[#14532D]" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
+          <section className="border border-[#E2EBE5] bg-[#FFFFFF]">
+            <div className="flex items-center justify-between border-b border-[#E2EBE5] bg-[#EDF5F0] px-5 py-3.5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
+                WEDDING EVENTS
+              </h2>
+              <Link
+                href="/host/events"
+                className="font-mono text-xs font-semibold text-[#14532D] hover:underline"
               >
-                Generate Forecast &amp; Schedule <CalendarClock data-icon="inline-end" />
-              </Button>
-            </form>
-          </section>
-          <section className="flex flex-col gap-5 lg:col-span-7">
-            <div className="flex items-center justify-between border border-zinc-200 bg-white px-5 py-4">
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center border border-zinc-200 bg-zinc-50">
-                  <CloudSun className="text-amber-700" size={19} />
-                </span>
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                    Live weather · {city || 'Jabalpur'}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold">
-                    10°C <span className="font-normal text-zinc-400">•</span> Cold Evening{' '}
-                    <span className="text-amber-700">(+18% Hot Dish Multiplier)</span>
-                  </p>
-                </div>
-              </div>
-              <Info size={16} className="hidden text-zinc-400 sm:block" />
+                All Events →
+              </Link>
             </div>
-            <div className="border border-zinc-200 bg-white">
-              <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-zinc-500">
-                    02 · Portion forecast
-                  </p>
-                  <h2 className="font-display mt-1 text-lg font-semibold">Dish breakdown</h2>
-                </div>
-                <span className="border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
-                  {guests} guests
-                </span>
+            {loading ? (
+              <div className="p-4">
+                <BatchGridSkeleton count={1} className="md:grid-cols-1 lg:grid-cols-1" />
               </div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-zinc-200">
-                      <TableHead>Dish</TableHead>
-                      <TableHead>Base Qty</TableHead>
-                      <TableHead>Winter-Adjusted Qty</TableHead>
-                      <TableHead className="text-right">Est. Plates</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {dishData.map((item) => (
-                      <TableRow key={item.dish} className="border-zinc-100">
-                        <TableCell className="font-medium text-zinc-900">{item.dish}</TableCell>
-                        <TableCell className="text-zinc-500">
-                          {Math.ceil((guests * item.base) / 200)} {item.unit}
-                        </TableCell>
-                        <TableCell className="font-semibold text-amber-700">
-                          {Math.ceil((guests * item.base * 1.18) / 200)} {item.unit}
-                        </TableCell>
-                        <TableCell className="text-right text-zinc-600">
-                          {Math.ceil(guests * item.plates)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <div className="border-t border-zinc-200 px-5 py-3 text-xs text-zinc-500">
-                Adjusted for a 10°C winter evening and your guest profile.
-              </div>
-            </div>
-            <div className="border border-zinc-200 bg-white p-5">
-              <div className="mb-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.15em] text-zinc-500">
-                  03 · Workflow
-                </p>
-                <h2 className="font-display mt-1 text-lg font-semibold">EventBridge status</h2>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {['Forecast Saved', 'EventBridge Alert Scheduled', 'Surplus Check'].map(
-                  (step, index) => (
-                    <div
-                      key={step}
-                      className={`flex items-center gap-2 border p-3 text-xs font-medium ${event && index < 2 ? 'border-emerald-200 text-emerald-700' : 'border-zinc-200 text-zinc-500'}`}
-                    >
-                      <span
-                        className={`grid size-6 shrink-0 place-items-center font-mono text-[10px] ${event && index < 2 ? 'bg-emerald-50' : 'bg-zinc-100'}`}
-                      >
-                        {event && index < 2 ? <Check size={13} /> : index + 1}
-                      </span>
-                      {step}
-                    </div>
-                  ),
-                )}
-              </div>
-              <div className="mt-5 flex flex-col justify-between gap-3 border-t border-zinc-200 pt-5 sm:flex-row sm:items-center">
-                <p className="text-sm text-zinc-600">Have extra food after your event?</p>
-                <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                  <DialogTrigger
-                    render={
-                      <Button
-                        disabled={!event}
-                        className="rounded-sm bg-zinc-950 text-white hover:bg-zinc-800"
-                      />
-                    }
+            ) : events.length === 0 ? (
+              <EmptyState
+                icon={CalendarDays}
+                kicker="NO EVENTS"
+                title="No wedding events registered"
+                description="Create your first winter wedding event to simulate headcount and trigger surplus pickup."
+                action={
+                  <Link
+                    href="/host/events"
+                    className={cn(
+                      BRAND_PRIMARY_BTN_CLASS,
+                      'inline-flex h-9 items-center px-4 font-mono text-xs',
+                    )}
                   >
-                    Mark Surplus Food <Send data-icon="inline-end" />
-                  </DialogTrigger>
-                  <DialogContent className="rounded-sm border border-zinc-200 bg-white shadow-none sm:max-w-md">
-                    <DialogHeader>
-                      <DialogTitle className="font-display text-xl">
-                        Rescue your surplus
-                      </DialogTitle>
-                      <DialogDescription>
-                        Share pickup details and registered NGOs nearby will be alerted.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={submitSurplus} className="flex flex-col gap-4">
-                      <label className="text-sm font-medium">
-                        Leftover dish summary
-                        <Textarea
-                          className="mt-1.5 min-h-20 rounded-sm border-zinc-200"
-                          value={summary}
-                          onChange={(e) => setSummary(e.target.value)}
-                          required
-                        />
-                      </label>
-                      <label className="text-sm font-medium">
-                        Estimated portions (plates)
-                        <input
-                          className={inputClass}
-                          type="number"
-                          min={1}
-                          value={portions}
-                          onChange={(e) => setPortions(Number(e.target.value))}
-                          required
-                        />
-                      </label>
-                      <label className="text-sm font-medium">
-                        Pickup deadline
-                        <input
-                          className={inputClass}
-                          type="datetime-local"
-                          value={deadline}
-                          onChange={(e) => setDeadline(e.target.value)}
-                        />
-                      </label>
-                      <label className="text-sm font-medium">
-                        Venue address
-                        <input
-                          className={inputClass}
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          required
-                        />
-                      </label>
-                      <DialogFooter>
-                        <Button
-                          type="submit"
-                          disabled={saving}
-                          className="rounded-sm bg-amber-600 text-white hover:bg-amber-700"
-                        >
-                          {saving ? 'Sending…' : 'Dispatch NGO alert'}{' '}
-                          <Send data-icon="inline-end" />
-                        </Button>
-                      </DialogFooter>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+                    + Create Event
+                  </Link>
+                }
+                className="border-0"
+              />
+            ) : (
+              <div className="divide-y divide-[#E2EBE5]">
+                {events.map((evt) => (
+                  <div
+                    key={evt.eventId}
+                    className="flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#141815]">{evt.name}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-[#526057]">
+                        <MapPin size={12} strokeWidth={1.75} className="text-[#14532D]" />
+                        {evt.venue} · {evt.city}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/host/${encodeURIComponent(evt.eventId)}`}
+                      className={cn(
+                        BRAND_PRIMARY_BTN_CLASS,
+                        'shrink-0 px-3 py-1.5 text-center font-mono text-xs',
+                      )}
+                    >
+                      Surplus Console →
+                    </Link>
+                  </div>
+                ))}
               </div>
+            )}
+          </section>
+
+          <section className="border border-[#E2EBE5] bg-[#FFFFFF]">
+            <div className="flex items-center justify-between border-b border-[#E2EBE5] bg-[#EDF5F0] px-5 py-3.5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
+                OPEN SURPLUS BATCHES
+              </h2>
+              <Link
+                href="/host/batches"
+                className="font-mono text-xs font-semibold text-[#14532D] hover:underline"
+              >
+                All Batches →
+              </Link>
             </div>
+            {loading ? (
+              <div className="p-4">
+                <BatchGridSkeleton count={1} className="md:grid-cols-1 lg:grid-cols-1" />
+              </div>
+            ) : batches.length === 0 ? (
+              <EmptyState
+                icon={Package}
+                kicker="NO OPEN BATCHES"
+                title="No AVAILABLE or ESCALATED batches"
+                description="Trigger surplus pickup from any active event console to dispatch SES & SNS alerts."
+                className="border-0"
+              />
+            ) : (
+              <div className="divide-y divide-[#E2EBE5]">
+                {batches.map((batch) => (
+                  <div
+                    key={batch.batchId}
+                    className="flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={batch.status} />
+                        <span className="font-mono text-xs font-bold text-[#141815]">
+                          {batch.totalKg} kg
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-sm font-semibold text-[#141815]">
+                        {batch.venue}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/claim/${encodeURIComponent(batch.batchId)}`}
+                      className={cn(
+                        BRAND_SECONDARY_BTN_CLASS,
+                        'shrink-0 px-3 py-1.5 text-center font-mono text-xs',
+                      )}
+                    >
+                      Claim Portal →
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
-      </main>
-    </>
+      </div>
+    </div>
+  );
+}
+
+export default function HostOverviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full px-4 py-6 sm:px-6 lg:px-10">
+          <KpiStripSkeleton columns={4} />
+        </div>
+      }
+    >
+      <HostOverviewContent />
+    </Suspense>
   );
 }

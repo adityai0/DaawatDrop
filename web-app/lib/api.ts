@@ -1,127 +1,218 @@
-import type { CreateEventPayload, DawatEvent, SurplusDetails } from './types';
+import type {
+  ClaimRequest,
+  ClaimSurplusResult,
+  CreateEventPayload,
+  CreateNgoPayload,
+  Event,
+  NGO,
+  NgoTier,
+  SuggestedSurplusResult,
+  SurplusBatch,
+  SurplusBatchStatus,
+  TriggerSurplusPayload,
+  UpdateEventPayload,
+  UpdateNgoPayload,
+} from './types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
 
-let mockEvents: DawatEvent[] = [
-  {
-    id: 'evt-101',
-    title: 'Sharma Winter Wedding',
-    city: 'Jabalpur',
-    eventType: 'Winter Wedding',
-    guests: 260,
-    temperature: 10,
-    status: 'available',
-    surplus: {
-      summary: 'Dal makhani, paneer tikka & jeera rice',
-      portions: 45,
-      pickupDeadline: 'Today, 10:30 PM',
-      address: 'The Grand Heritage, Civil Lines, Jabalpur',
-    },
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'evt-102',
-    title: 'Verma Family House Party',
-    city: 'Bhopal',
-    eventType: 'House Party',
-    guests: 85,
-    temperature: 12,
-    status: 'available',
-    surplus: {
-      summary: 'Chole, pulao & hot chai',
-      portions: 28,
-      pickupDeadline: 'Today, 9:45 PM',
-      address: '22 Arera Colony, Bhopal',
-    },
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'evt-103',
-    title: 'Community Winter Langar',
-    city: 'Indore',
-    eventType: 'Community Dinner / Langar',
-    guests: 320,
-    temperature: 9,
-    status: 'claimed',
-    surplus: {
-      summary: 'Seasonal dal, roti & gajar halwa',
-      portions: 62,
-      pickupDeadline: 'Today, 10:00 PM',
-      address: 'Annapurna Road, Indore',
-    },
-    ngoName: 'Seva Sadan Foundation',
-    createdAt: new Date().toISOString(),
-  },
-];
+export function isLiveApiConfigured(): boolean {
+  return API_BASE_URL.length > 0;
+}
 
-async function request<T>(path: string, init?: RequestInit): Promise<T | null> {
-  if (!API_URL) return null;
-  try {
-    const response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
-  } catch {
-    return null;
+export function getApiBaseUrl(): string {
+  return API_BASE_URL;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
   }
 }
 
-export async function getEvents(): Promise<DawatEvent[]> {
-  return (await request<DawatEvent[]>('/events')) ?? [...mockEvents];
+function requireApiBaseUrl(): string {
+  if (!API_BASE_URL) {
+    throw new ApiError(
+      0,
+      'NEXT_PUBLIC_API_BASE_URL is not configured. Set it in web-app/.env or web-app/.env.local.',
+    );
+  }
+  return API_BASE_URL;
 }
 
-export async function createEvent(payload: CreateEventPayload): Promise<DawatEvent> {
-  const remote = await request<DawatEvent>('/events', {
-    method: 'POST',
-    body: JSON.stringify(payload),
+async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const baseUrl = requireApiBaseUrl();
+  const response = await fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...init?.headers,
+    },
+    cache: 'no-store',
   });
-  if (remote) return remote;
-  const event: DawatEvent = {
-    id: `evt-${Date.now()}`,
-    title: payload.eventType === 'Winter Wedding' ? 'Winter Wedding' : payload.eventType,
-    city: payload.city,
-    eventType: payload.eventType,
-    guests: payload.guests,
-    temperature: 10,
-    status: 'scheduled',
-    createdAt: new Date().toISOString(),
-  };
-  mockEvents = [event, ...mockEvents];
-  return event;
+
+  const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok) {
+    const message =
+      typeof payload.error === 'string'
+        ? payload.error
+        : typeof payload.message === 'string'
+          ? payload.message
+          : `Request failed (HTTP ${response.status})`;
+    throw new ApiError(response.status, message);
+  }
+
+  return payload as T;
 }
 
-export async function triggerSurplus(
+// ---------------------------------------------------------------------------
+// Events CRUD API
+// ---------------------------------------------------------------------------
+export async function getEvents(): Promise<Event[]> {
+  const res = await fetchJson<{ events: Event[] }>('/events');
+  return res.events ?? [];
+}
+
+export async function getEvent(
   eventId: string,
-  payload: SurplusDetails,
-): Promise<{ ok: boolean; message: string }> {
-  const remote = await request<{ ok: boolean; message: string }>(`/events/${eventId}/surplus`, {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-  if (remote) return remote;
-  mockEvents = mockEvents.map((event) =>
-    event.id === eventId ? { ...event, surplus: payload, status: 'available' } : event,
+): Promise<{ event: Event; suggestedSurplus: SuggestedSurplusResult }> {
+  return fetchJson<{ event: Event; suggestedSurplus: SuggestedSurplusResult }>(
+    `/events/${encodeURIComponent(eventId)}`,
   );
-  return { ok: true, message: 'SNS Alert dispatched to registered NGOs' };
 }
 
-export async function claimPickup(
-  eventId: string,
-  ngoName: string,
-): Promise<{ ok: boolean; event?: DawatEvent }> {
-  const remote = await request<{ ok: boolean; event?: DawatEvent }>(`/rescue/${eventId}/claim`, {
+export async function createEvent(
+  payload: CreateEventPayload,
+): Promise<{ event: Event; suggestedSurplus: SuggestedSurplusResult }> {
+  return fetchJson<{ event: Event; suggestedSurplus: SuggestedSurplusResult }>('/events', {
     method: 'POST',
-    body: JSON.stringify({ ngoName }),
+    body: JSON.stringify(payload),
   });
-  if (remote) return remote;
-  let claimed: DawatEvent | undefined;
-  mockEvents = mockEvents.map((event) => {
-    if (event.id !== eventId) return event;
-    claimed = { ...event, status: 'claimed', ngoName };
-    return claimed;
+}
+
+export async function updateEvent(
+  eventId: string,
+  payload: UpdateEventPayload,
+): Promise<{ event: Event; suggestedSurplus: SuggestedSurplusResult }> {
+  return fetchJson<{ event: Event; suggestedSurplus: SuggestedSurplusResult }>(
+    `/events/${encodeURIComponent(eventId)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function deleteEvent(eventId: string): Promise<{ deleted: boolean; eventId: string }> {
+  return fetchJson<{ deleted: boolean; eventId: string }>(
+    `/events/${encodeURIComponent(eventId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export async function updateHeadcount(
+  eventId: string,
+  actualHeadcount: number,
+  tempC?: number,
+): Promise<{ event: Event; suggestedSurplus: SuggestedSurplusResult }> {
+  return fetchJson<{ event: Event; suggestedSurplus: SuggestedSurplusResult }>(
+    `/events/${encodeURIComponent(eventId)}/headcount`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        actualHeadcount,
+        ...(tempC !== undefined ? { tempC } : {}),
+      }),
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// NGOs CRUD API
+// ---------------------------------------------------------------------------
+export async function getNgos(city = 'Jabalpur', tier?: NgoTier): Promise<NGO[]> {
+  const params = new URLSearchParams({ city });
+  if (tier) params.set('tier', tier);
+  const res = await fetchJson<{ ngos: NGO[] }>(`/ngos?${params.toString()}`);
+  return res.ngos ?? [];
+}
+
+export async function getNgo(ngoId: string): Promise<NGO> {
+  const res = await fetchJson<{ ngo: NGO }>(`/ngos/${encodeURIComponent(ngoId)}`);
+  return res.ngo;
+}
+
+export async function createNgo(payload: CreateNgoPayload): Promise<NGO> {
+  const res = await fetchJson<{ ngo: NGO }>('/ngos', {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
-  return { ok: Boolean(claimed), event: claimed };
+  return res.ngo;
+}
+
+export async function updateNgo(ngoId: string, payload: UpdateNgoPayload): Promise<NGO> {
+  const res = await fetchJson<{ ngo: NGO }>(`/ngos/${encodeURIComponent(ngoId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return res.ngo;
+}
+
+export async function deleteNgo(ngoId: string): Promise<{ deleted: boolean; ngoId: string }> {
+  return fetchJson<{ deleted: boolean; ngoId: string }>(`/ngos/${encodeURIComponent(ngoId)}`, {
+    method: 'DELETE',
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Surplus Rescue API
+// ---------------------------------------------------------------------------
+export async function getSurplusBatches(
+  city = 'Jabalpur',
+  status: SurplusBatchStatus = 'AVAILABLE',
+): Promise<SurplusBatch[]> {
+  const params = new URLSearchParams({ city, status });
+  const res = await fetchJson<{ batches: SurplusBatch[] }>(`/surplus?${params.toString()}`);
+  return res.batches ?? [];
+}
+
+export async function getBatch(batchId: string): Promise<SurplusBatch> {
+  const res = await fetchJson<{ batch: SurplusBatch }>(`/surplus/${encodeURIComponent(batchId)}`);
+  return res.batch;
+}
+
+export async function triggerSurplus(payload: TriggerSurplusPayload): Promise<SurplusBatch> {
+  const res = await fetchJson<{ batch: SurplusBatch }>('/surplus', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return res.batch;
+}
+
+/**
+ * Claims a surplus batch atomically. Never throws on HTTP 409 Conflict;
+ * returns { status, data } so UI components can render 200 OK vs 409 Conflict banners.
+ */
+export async function claimSurplus(
+  batchId: string,
+  payload: ClaimRequest,
+): Promise<ClaimSurplusResult> {
+  const baseUrl = requireApiBaseUrl();
+  const response = await fetch(`${baseUrl}/surplus/${encodeURIComponent(batchId)}/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    cache: 'no-store',
+  });
+
+  const data = (await response.json().catch(() => ({}))) as {
+    batch?: SurplusBatch;
+    error?: string;
+    message?: string;
+  };
+  return { status: response.status, data };
 }

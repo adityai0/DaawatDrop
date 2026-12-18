@@ -1,19 +1,7 @@
 {
-  "Comment": "DaawatDrop surplus food rescue workflow: NotifyInitialNGO -> WaitForClaim -> CheckClaimStatus -> IsClaimed? -> EscalateToBackup / MarkExpired",
-  "StartAt": "NotifyInitialNGO",
+  "Comment": "DaawatDrop surplus food rescue workflow (initial SES alerts sent on trigger): WaitForClaim -> CheckClaimStatus -> IsClaimed? -> EscalateToBackup / MarkExpired",
+  "StartAt": "WaitForClaim",
   "States": {
-    "NotifyInitialNGO": {
-      "Type": "Task",
-      "Comment": "Single owner of the initial surplus food SNS alert for primary NGOs",
-      "Resource": "arn:aws:states:::sns:publish",
-      "Parameters": {
-        "TopicArn": "${AlertsTopicArn}",
-        "Subject": "DaawatDrop Surplus Alert",
-        "Message.$": "States.Format('New winter wedding surplus batch {} is available for rescue at {} ({}).', $.batchId, $.venue, $.city)"
-      },
-      "ResultPath": "$.initialNotification",
-      "Next": "WaitForClaim"
-    },
     "WaitForClaim": {
       "Type": "Wait",
       "Comment": "Dynamic wait window controlled by triggerSurplus (e.g. 30s demo, 900s production)",

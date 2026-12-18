@@ -19,6 +19,8 @@ export interface StartRescueWorkflowInput {
   waitSeconds: number;
   eventId?: string;
   estimatedServings?: number;
+  notifiedCount?: number;
+  notifiedNgoIds?: string[];
 }
 
 export interface StartRescueWorkflowResult {

@@ -1,36 +1,122 @@
-export type EventType = 'Winter Wedding' | 'House Party' | 'Community Dinner / Langar';
+export type SurplusBatchStatus = 'AVAILABLE' | 'ESCALATED' | 'CLAIMED' | 'EXPIRED';
 
-export interface Portion {
-  dish: string;
-  baseQty: string;
-  adjustedQty: string;
-  plates: number;
+export type NgoTier = 'PRIMARY' | 'BACKUP';
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
 }
 
-export interface SurplusDetails {
-  summary: string;
-  portions: number;
-  pickupDeadline: string;
-  address: string;
+export interface PlannedFoodItem {
+  name: string;
+  preparedKg: number;
+  isVeg: boolean;
 }
 
-export interface DawatEvent {
-  id: string;
-  title: string;
+export interface SurplusItem {
+  name: string;
+  surplusKg: number;
+  isVeg: boolean;
+}
+
+export interface Event {
+  eventId: string;
+  name: string;
+  venue: string;
   city: string;
-  eventType: EventType;
-  guests: number;
-  temperature: number;
-  status: 'available' | 'claimed' | 'scheduled';
-  surplus?: SurplusDetails;
-  ngoName?: string;
+  location: GeoPoint;
+  expectedHeadcount: number;
+  actualHeadcount?: number;
+  tempC?: number;
+  plannedItems: PlannedFoodItem[];
   createdAt: string;
+  updatedAt: string;
+}
+
+export interface SurplusBatch {
+  batchId: string;
+  eventId: string;
+  venue: string;
+  city: string;
+  location: GeoPoint;
+  items: SurplusItem[];
+  totalKg: number;
+  estimatedServings: number;
+  pickupWindowEnd: string;
+  expiresAt: number;
+  status: SurplusBatchStatus;
+  escalationCount: number;
+  claimedByNgoId?: string;
+  claimedByNgoName?: string;
+  claimedAt?: string;
+  executionArn?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NGO {
+  ngoId: string;
+  name: string;
+  city: string;
+  tier: NgoTier;
+  location: GeoPoint;
+  contactPhone: string;
+  contactEmail?: string;
+  isActive: boolean;
+}
+
+export interface ClaimRequest {
+  ngoId: string;
+  ngoName?: string;
+  pickupEtaMinutes?: number;
+  sig?: string;
+}
+
+export interface SuggestedSurplusResult {
+  items: SurplusItem[];
+  totalKg: number;
+  estimatedServings: number;
 }
 
 export interface CreateEventPayload {
+  name: string;
+  venue: string;
   city: string;
-  guests: number;
-  eventType: EventType;
-  ageMix: { adults: number; kids: number; elders: number };
-  demoMode: boolean;
+  location: GeoPoint;
+  expectedHeadcount: number;
+  actualHeadcount?: number;
+  tempC?: number;
+  plannedItems: PlannedFoodItem[];
+}
+
+export type UpdateEventPayload = Partial<CreateEventPayload>;
+
+export interface CreateNgoPayload {
+  name: string;
+  city: string;
+  tier: NgoTier;
+  location: GeoPoint;
+  contactPhone: string;
+  contactEmail?: string;
+  isActive?: boolean;
+}
+
+export type UpdateNgoPayload = Partial<Omit<CreateNgoPayload, 'contactEmail'>> & {
+  contactEmail?: string | null;
+};
+
+export interface TriggerSurplusPayload {
+  eventId: string;
+  items?: SurplusItem[];
+  pickupWindowEnd?: string;
+  waitSeconds?: number;
+}
+
+export interface ClaimSurplusResult {
+  status: number;
+  data: {
+    batch?: SurplusBatch;
+    error?: string;
+    message?: string;
+  };
 }

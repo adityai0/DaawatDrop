@@ -12,6 +12,7 @@ import {
   type DynamoGsiKey,
   type DynamoRecordKey,
 } from '../lib/dynamo.js';
+import { verifyClaimToken } from '../lib/email.js';
 import { HttpError, handleHttpError, jsonResponse, parseJsonBody } from '../lib/http.js';
 import type { ClaimRequest, NGO, SurplusBatch } from '../types/models.js';
 
@@ -29,6 +30,16 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     const ngoId = typeof body.ngoId === 'string' ? body.ngoId.trim() : '';
     if (!ngoId) {
       throw new HttpError(400, 'ngoId is required.');
+    }
+
+    if (body.sig !== undefined) {
+      const sig = typeof body.sig === 'string' ? body.sig : '';
+      if (!verifyClaimToken(batchId, ngoId, sig)) {
+        return jsonResponse(403, {
+          message: 'Invalid or tampered claim link signature.',
+          error: 'Invalid or tampered claim link signature.',
+        });
+      }
     }
 
     const existing = await getRecord<SurplusBatchRecord>(Keys.batch(batchId));

@@ -1,183 +1,231 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import {
-  ArrowDownRight,
   ArrowRight,
-  CalendarDays,
-  BellRing,
-  ChefHat,
-  CloudSun,
-  HeartHandshake,
-  MoveRight,
+  Calculator,
+  ClockAlert,
+  Lock,
+  PhoneOff,
+  SlidersHorizontal,
+  ThermometerSnowflake,
+  Workflow,
 } from 'lucide-react';
-import { SiteHeader } from '@/components/site-header';
+import {
+  HeroKpiStrip,
+  HeroRescueMap,
+  ImpactLiveFeed,
+  LandingDataProvider,
+} from '@/components/LandingLiveSections';
+import { BRAND_PRIMARY_BTN_CLASS, BRAND_SECONDARY_BTN_CLASS } from '@/components/ui/button';
+import { BatchGridSkeleton, KpiStripSkeleton, MapSkeleton } from '@/components/ui/skeletons';
+import { cn } from '@/lib/utils';
 
-const steps = [
+const PROBLEM_CARDS = [
   {
-    number: '01',
-    title: 'Forecast',
-    body: 'Pull live winter temperature to calculate exact dish quantities in kilograms and liters.',
-    icon: CloudSun,
+    icon: ThermometerSnowflake,
+    code: '01',
+    title: 'Cold-Weather Drop-Offs',
+    body: 'On 8°C–11°C winter nights, late guest arrivals and earlier departures leave 25%–35% of prepared wedding dishes untouched.',
   },
   {
-    number: '02',
-    title: 'Schedule',
-    body: 'EventBridge triggers a smart end-of-event surplus check automatically.',
-    icon: CalendarDays,
+    icon: ClockAlert,
+    code: '02',
+    title: 'Spoilage Window',
+    body: 'Uncoordinated end-of-night cleanup wastes the critical 90-minute food-safety window before community kitchens can mobilize.',
   },
   {
-    number: '03',
-    title: 'Rescue',
-    body: 'Mark surplus and nearby NGOs receive instant SNS alerts to claim pickup.',
-    icon: HeartHandshake,
+    icon: PhoneOff,
+    code: '03',
+    title: 'Double-Claim Chaos',
+    body: 'Manual WhatsApp forwards and phone trees trigger duplicate NGO dispatches to the same banquet hall—or zero pickup at all.',
   },
 ];
 
-export default function HomePage() {
+const SOLUTION_STEPS = [
+  {
+    icon: SlidersHorizontal,
+    step: 'STEP 01',
+    title: 'Live Headcount & Temp Input',
+    body: 'Hosts slide actual guest turnout and ambient winter temperature directly from the venue console.',
+  },
+  {
+    icon: Calculator,
+    step: 'STEP 02',
+    title: 'Deterministic Portion Math',
+    body: 'Applies a 1.1x cold-evening consumption factor below 12°C and computes exact surplus kg & 0.35 kg meal counts.',
+  },
+  {
+    icon: Workflow,
+    step: 'STEP 03',
+    title: 'AWS Step Functions & SES Dispatch',
+    body: 'Emails signed claim links to PRIMARY NGOs immediately and escalates to BACKUP NGOs automatically if unclaimed.',
+  },
+  {
+    icon: Lock,
+    step: 'STEP 04',
+    title: 'Atomic DynamoDB Claim Lock',
+    body: 'Conditional writes guarantee first-responder exclusivity: 200 OK for the winner, 409 Conflict for concurrent claims.',
+  },
+];
+
+export default function LandingPage() {
   return (
-    <>
-      <SiteHeader />
-      <main>
-        <section className="mx-auto grid max-w-7xl gap-12 px-4 pb-16 pt-14 sm:px-6 md:grid-cols-12 md:items-center md:py-24 lg:px-8">
-          <div className="md:col-span-8">
-            <h1 className="font-display max-w-4xl text-balance text-4xl font-bold leading-[1.12] tracking-[-0.045em] text-zinc-950 sm:text-6xl lg:text-7xl">
-              Forecast winter feasts.{' '}
-              <span className="text-amber-700">Rescue every extra plate.</span>
-            </h1>
-            <p className="mt-6 max-w-2xl text-pretty text-base leading-7 text-zinc-600 sm:text-lg">
-              Evening cold changes how guests eat. DawatSync adjusts your winter wedding or party
-              quantities—and routes every surplus plate to nearby NGOs before the night is over.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/host"
-                className="inline-flex h-11 items-center justify-center gap-2 bg-amber-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
-              >
-                Plan an Event <ArrowRight size={16} />
-              </Link>
-              <Link
-                href="/claim"
-                className="inline-flex h-11 items-center justify-center gap-2 border border-zinc-300 bg-white px-5 text-sm font-semibold text-zinc-900 transition-colors hover:bg-zinc-50"
-              >
-                Claim Surplus Food <ArrowDownRight size={16} />
-              </Link>
-            </div>
-          </div>
-          <div className="relative hidden min-h-80 border border-zinc-200 bg-white p-5 md:col-span-4 md:flex md:flex-col md:justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                Tonight · Jabalpur
-              </span>
-              <CloudSun className="text-amber-700" size={20} />
-            </div>
-            <div>
-              <div className="font-display text-7xl font-semibold tracking-[-0.06em]">
-                10<span className="text-3xl">°C</span>
-              </div>
-              <p className="mt-1 text-sm text-zinc-500">Cold evening forecast</p>
-            </div>
-            <div className="border-t border-zinc-200 pt-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-zinc-600">Hot dish multiplier</span>
-                <span className="font-semibold text-amber-700">+18%</span>
-              </div>
-              <div className="mt-3 h-1.5 bg-zinc-100">
-                <div className="h-full w-[72%] bg-amber-600" />
-              </div>
-              <div className="mt-5 flex items-center gap-2 text-xs font-medium text-emerald-700">
-                <span className="size-2 bg-emerald-600" /> Rescue network ready
-              </div>
-            </div>
-          </div>
-        </section>
-        <section
-          aria-label="Live platform statistics"
-          className="border-y border-zinc-200 bg-white"
-        >
-          <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-zinc-200 px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6 lg:px-8">
-            {[
-              ['10°C', 'Evening Temp Adjustment'],
-              ['450+', 'Plates Rescued'],
-              ['1-Click', 'SNS NGO Alerts'],
-            ].map(([value, label]) => (
-              <div key={label} className="flex items-center gap-4 py-5 sm:px-6">
-                <span className="font-display text-2xl font-semibold tracking-tight text-zinc-950">
-                  {value}
-                </span>
-                <span className="text-sm text-zinc-500">{label}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div className="mb-8 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
-                A better end to every event
-              </p>
-              <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                How DawatSync works
-              </h2>
-            </div>
-            <ChefHat aria-hidden="true" className="hidden text-zinc-400 sm:block" size={25} />
-          </div>
-          <div className="grid border border-zinc-200 bg-white md:grid-cols-3 md:divide-x md:divide-zinc-200">
-            {steps.map(({ number, title, body, icon: Icon }) => (
-              <article
-                key={number}
-                className="flex min-h-56 flex-col border-b border-zinc-200 p-6 last:border-b-0 md:border-b-0 md:p-7"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-semibold text-amber-700">{number}</span>
-                  <Icon size={19} strokeWidth={1.7} className="text-zinc-500" />
+    <main className="bg-[#F9FCFA] text-[#141815]">
+      <LandingDataProvider>
+        {/* HERO SECTION (Static Left Copy + Suspense KPI & Map) */}
+        <section id="live-map" className="border-b border-[#E2EBE5] bg-[#F9FCFA]">
+          <div className="mx-auto grid max-w-[1440px] grid-cols-1 border-x border-[#E2EBE5] lg:grid-cols-12 lg:divide-x lg:divide-[#E2EBE5]">
+            <div className="flex flex-col justify-between px-4 py-10 sm:px-6 sm:py-14 lg:col-span-6 lg:px-10 lg:py-16 xl:px-14 xl:py-20">
+              <div>
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#14532D]">
+                  REAL-TIME SURPLUS ORCHESTRATION • JABALPUR
+                </p>
+                <h1 className="mt-4 text-[clamp(2.25rem,5.5vw,5rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-[#141815]">
+                  Zero Waste for <span className="text-[#14532D]">Winter Feasts</span>
+                </h1>
+                <p className="mt-5 max-w-xl text-[clamp(0.9rem,1.05vw,1.05rem)] leading-relaxed text-[#526057]">
+                  Weather-aware portion math paired with AWS Step Functions escalation and atomic
+                  DynamoDB locking—routing extra wedding meals to verified NGOs in seconds.
+                </p>
+
+                <div className="mt-8 flex flex-wrap gap-3 sm:gap-4">
+                  <Link
+                    href="/host"
+                    className={cn(
+                      BRAND_PRIMARY_BTN_CLASS,
+                      'inline-flex h-11 items-center gap-2 px-5 font-mono text-xs uppercase',
+                    )}
+                  >
+                    Launch Host Console <ArrowRight size={15} strokeWidth={1.75} />
+                  </Link>
+                  <a
+                    href="#live-feed"
+                    className={cn(
+                      BRAND_SECONDARY_BTN_CLASS,
+                      'inline-flex h-11 items-center gap-2 px-5 font-mono text-xs uppercase',
+                    )}
+                  >
+                    Live Rescue Feed
+                  </a>
                 </div>
-                <h3 className="font-display mt-8 text-xl font-semibold">{title}</h3>
-                <p className="mt-2 max-w-xs text-sm leading-6 text-zinc-600">{body}</p>
-              </article>
-            ))}
-          </div>
-          <div className="mt-14 border-t border-zinc-200 pt-6">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                Built on AWS
-              </span>
-              <MoveRight aria-hidden="true" size={16} className="text-amber-700" />
+              </div>
+
+              <Suspense fallback={<KpiStripSkeleton columns={3} className="mt-10" />}>
+                <HeroKpiStrip />
+              </Suspense>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {[
-                'Next.js on Amplify',
-                'API Gateway',
-                'AWS Lambda',
-                'EventBridge Scheduler',
-                'DynamoDB',
-                'Amazon SNS',
-              ].map((item, index) => (
-                <div
-                  key={item}
-                  className="flex items-center gap-2 border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700"
-                >
-                  <span>{item}</span>
-                  {index < 5 && (
-                    <span aria-hidden="true" className="text-amber-700">
-                      →
+
+            <div className="flex flex-col justify-between bg-[#EDF5F0] px-4 py-8 sm:px-6 sm:py-10 lg:col-span-6 lg:px-10 lg:py-12">
+              <Suspense fallback={<MapSkeleton className="h-[400px] w-full" />}>
+                <HeroRescueMap />
+              </Suspense>
+            </div>
+          </div>
+        </section>
+
+        {/* 01 / PROBLEM SECTION (Static Shell) */}
+        <section id="problem" className="border-b border-[#E2EBE5] bg-[#EDF5F0]">
+          <div className="mx-auto max-w-[1440px] border-x border-[#E2EBE5] px-4 py-10 sm:px-6 sm:py-14 lg:px-10 lg:py-20 xl:px-14 xl:py-24">
+            <div className="flex items-center justify-between border-b border-[#E2EBE5] pb-4">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#14532D]">
+                01 / PROBLEM
+              </span>
+              <span className="font-mono text-xs text-[#526057]">01 / 03</span>
+            </div>
+
+            <h2 className="mt-8 max-w-4xl text-[clamp(1.75rem,3.5vw,3rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#141815]">
+              Winter wedding buffets over-prepare for cold evenings—and manual NGO coordination
+              fails before food spoils.
+            </h2>
+
+            <div className="mt-10 grid grid-cols-1 divide-y divide-[#E2EBE5] border border-[#E2EBE5] bg-[#FFFFFF] md:grid-cols-3 md:divide-x md:divide-y-0">
+              {PROBLEM_CARDS.map(({ icon: Icon, code, title, body }) => (
+                <article key={code} className="p-4 sm:p-5 lg:p-7">
+                  <div className="flex items-center justify-between">
+                    <span className="grid size-9 place-items-center rounded-sm border border-[#E2EBE5] bg-[#EDF5F0] text-[#14532D]">
+                      <Icon size={18} strokeWidth={1.75} />
                     </span>
-                  )}
-                </div>
+                    <span className="font-mono text-xs text-[#526057]">{code}</span>
+                  </div>
+                  <h3 className="mt-6 text-lg font-semibold tracking-tight text-[#141815]">
+                    {title}
+                  </h3>
+                  <p className="mt-2 text-[clamp(0.9rem,1.05vw,1.05rem)] leading-relaxed text-[#526057]">
+                    {body}
+                  </p>
+                </article>
               ))}
             </div>
           </div>
         </section>
-        <footer className="border-t border-zinc-200 bg-white">
-          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-            <span>DawatSync · Thoughtful portions, warmer communities.</span>
-            <Link
-              href="/host"
-              className="inline-flex items-center gap-2 font-semibold text-zinc-800 hover:text-amber-700"
-            >
-              Build tonight&apos;s forecast <ArrowRight size={14} />
-            </Link>
+
+        {/* 02 / SOLUTION SECTION (Static Shell) */}
+        <section id="solution" className="border-b border-[#E2EBE5] bg-[#F9FCFA]">
+          <div className="mx-auto max-w-[1440px] border-x border-[#E2EBE5] px-4 py-10 sm:px-6 sm:py-14 lg:px-10 lg:py-20 xl:px-14 xl:py-24">
+            <div className="flex items-center justify-between border-b border-[#E2EBE5] pb-4">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#14532D]">
+                02 / SOLUTION
+              </span>
+              <span className="font-mono text-xs text-[#526057]">02 / 03</span>
+            </div>
+
+            <h2 className="mt-8 max-w-4xl text-[clamp(1.75rem,3.5vw,3rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#141815]">
+              Deterministic forecasting meets serverless escalation and single-table locking.
+            </h2>
+
+            <div className="mt-10 grid grid-cols-1 divide-y divide-[#E2EBE5] border border-[#E2EBE5] bg-[#FFFFFF] sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0">
+              {SOLUTION_STEPS.map(({ icon: Icon, step, title, body }) => (
+                <article key={step} className="flex flex-col justify-between p-4 sm:p-5 lg:p-7">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#14532D]">
+                        {step}
+                      </span>
+                      <Icon size={18} strokeWidth={1.75} className="text-[#141815]" />
+                    </div>
+                    <h3 className="mt-6 text-base font-semibold tracking-tight text-[#141815]">
+                      {title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#526057]">{body}</p>
+                  </div>
+                  <div className="mt-6 border-t border-[#E2EBE5] pt-3 font-mono text-[10px] uppercase tracking-wider text-[#526057]">
+                    AWS SAM · NODE.JS 22
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
-        </footer>
-      </main>
-    </>
+        </section>
+
+        {/* 03 / IMPACT & LIVE RESCUE FEED SECTION */}
+        <section id="impact" className="bg-[#EDF5F0]">
+          <div
+            id="live-feed"
+            className="mx-auto max-w-[1440px] border-x border-[#E2EBE5] px-4 py-10 sm:px-6 sm:py-14 lg:px-10 lg:py-20 xl:px-14 xl:py-24"
+          >
+            <div className="flex items-center justify-between border-b border-[#E2EBE5] pb-4">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#14532D]">
+                03 / IMPACT
+              </span>
+              <span className="font-mono text-xs text-[#526057]">03 / 03</span>
+            </div>
+
+            <div className="mt-8">
+              <h2 className="text-[clamp(1.75rem,3.5vw,3rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#141815]">
+                Live Rescue Feed &amp; Active Venues
+              </h2>
+              <p className="mt-2 text-[clamp(0.9rem,1.05vw,1.05rem)] leading-relaxed text-[#526057]">
+                Real-time DynamoDB GSI1 state across surplus batches, wedding events, and partner
+                NGOs.
+              </p>
+            </div>
+
+            <Suspense fallback={<BatchGridSkeleton count={3} className="mt-6" />}>
+              <ImpactLiveFeed />
+            </Suspense>
+          </div>
+        </section>
+      </LandingDataProvider>
+    </main>
   );
 }
