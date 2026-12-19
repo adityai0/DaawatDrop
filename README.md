@@ -38,17 +38,10 @@ During peak winter wedding and festive season across India, large events generat
 
 ## Architecture
 
-```text
-Next.js Web App (AWS Amplify)
-   │
-   ├── Host Dashboard (/host/[eventId]) ──► API Gateway ──► AWS Lambda
-   │                                                            │
-   └── NGO Claim Portal (/claim/[batchId])                      ├──► Amazon DynamoDB (Events, Batches & Atomic Locks)
-                                                                ├──► AWS Step Functions (Wait → Check → Escalate / Expire)
-                                                                └──► Amazon SNS (Alert Dispatch to NGOs)
-```
 
-> Add your exported diagram at `docs/architecture.png` and embed it here: `![Architecture Diagram](./docs/architecture.png)`.
+![Architecture Diagram](./docs/architecture.png.png)
+
+The DaawatDrop backend executes the serverless event-driven architecture in AWS (ap-south-1, Mumbai). This is a combination of Next.js frontend and five Node.js 20.x AWS Lambda functions integrated through Amazon API Gateway (HTTP API) and three DynamoDB tables. Upon being triggered by hosts to initiate a surplus dispatch, AWS Step Function sends email notifications with HMAC signed URLs to Primary NGOs using Amazon Simple Email Service (SES), and the notification is escalated to Backup NGOs automatically in case of unclaimed batch after the wait window period. Single-NGO ownership is maintained via DynamoDB conditional write (ConditionExpression).
 
 ### AWS Services Used
 
