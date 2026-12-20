@@ -245,7 +245,11 @@ Resources:
             - Effect: Allow
               Action:
                 - ses:SendEmail
-              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+              # In SES sandbox, IAM checks both sender and recipient identities, so restrict by FromAddress instead
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref SesSenderEmail
       Events:
         TriggerSurplusApi:
           Type: HttpApi
@@ -316,7 +320,10 @@ Resources:
             - Effect: Allow
               Action:
                 - ses:SendEmail
-              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref SesSenderEmail
       Events:
         CancelAndEscalateBatchApi:
           Type: HttpApi
@@ -355,7 +362,10 @@ Resources:
             - Effect: Allow
               Action:
                 - ses:SendEmail
-              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+              Resource: '*'
+              Condition:
+                StringEquals:
+                  ses:FromAddress: !Ref SesSenderEmail
 
 Outputs:
   ApiEndpoint:
