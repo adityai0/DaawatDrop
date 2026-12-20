@@ -79,10 +79,16 @@ export async function getEvents(): Promise<Event[]> {
 
 export async function getEvent(
   eventId: string,
-): Promise<{ event: Event; suggestedSurplus: SuggestedSurplusResult }> {
-  return fetchJson<{ event: Event; suggestedSurplus: SuggestedSurplusResult }>(
-    `/events/${encodeURIComponent(eventId)}`,
-  );
+): Promise<{
+  event: Event;
+  suggestedSurplus: SuggestedSurplusResult;
+  activeBatch?: SurplusBatch | null;
+}> {
+  return fetchJson<{
+    event: Event;
+    suggestedSurplus: SuggestedSurplusResult;
+    activeBatch?: SurplusBatch | null;
+  }>(`/events/${encodeURIComponent(eventId)}`);
 }
 
 export async function createEvent(
@@ -191,6 +197,36 @@ export async function triggerSurplus(payload: TriggerSurplusPayload): Promise<Su
     body: JSON.stringify(payload),
   });
   return res.batch;
+}
+
+export async function deliverBatch(batchId: string): Promise<SurplusBatch> {
+  const res = await fetchJson<{ batch: SurplusBatch }>(
+    `/surplus/${encodeURIComponent(batchId)}/deliver`,
+    {
+      method: 'POST',
+    },
+  );
+  return res.batch;
+}
+
+export async function cancelAndEscalateBatch(
+  batchId: string,
+  reason?: string,
+): Promise<{
+  batch: SurplusBatch;
+  notifiedCount: number;
+  notifiedNgoIds: string[];
+  excludedNgoIds: string[];
+}> {
+  return fetchJson<{
+    batch: SurplusBatch;
+    notifiedCount: number;
+    notifiedNgoIds: string[];
+    excludedNgoIds: string[];
+  }>(`/surplus/${encodeURIComponent(batchId)}/cancel-and-escalate`, {
+    method: 'POST',
+    body: JSON.stringify(reason?.trim() ? { reason: reason.trim() } : {}),
+  });
 }
 
 /**

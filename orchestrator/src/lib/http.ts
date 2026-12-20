@@ -5,9 +5,11 @@
 import type { APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import type { GeoPoint } from '../types/models.js';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 const CORS_HEADERS: Record<string, string> = {
   'content-type': 'application/json',
-  'access-control-allow-origin': process.env.CORS_ORIGIN ?? '*',
+  ...(process.env.CORS_ORIGIN ? { 'access-control-allow-origin': process.env.CORS_ORIGIN } : {}),
   'access-control-allow-headers': 'Content-Type,Authorization',
   'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
 };
@@ -54,14 +56,37 @@ export function requirePathParam(value: string | undefined, name: string): strin
   if (!value || !value.trim()) {
     throw new HttpError(400, `Missing ${name} path parameter.`);
   }
-  return value.trim();
+  const trimmed = value.trim();
+  if (trimmed.length > 120) {
+    throw new HttpError(400, `${name} path parameter is too long.`);
+  }
+  return trimmed;
 }
 
-export function requireNonEmptyString(value: unknown, field: string): string {
+export function requireNonEmptyString(
+  value: unknown,
+  field: string,
+  maxLength = 240,
+): string {
   if (typeof value !== 'string' || !value.trim()) {
     throw new HttpError(400, `${field} must be a non-empty string.`);
   }
-  return value.trim();
+  const trimmed = value.trim();
+  if (trimmed.length > maxLength) {
+    throw new HttpError(400, `${field} must be at most ${maxLength} characters.`);
+  }
+  return trimmed;
+}
+
+export function parseEmailAddress(value: unknown, field = 'contactEmail'): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new HttpError(400, `${field} must be a valid email address.`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > 254 || !EMAIL_REGEX.test(trimmed)) {
+    throw new HttpError(400, `${field} must be a valid email address.`);
+  }
+  return trimmed;
 }
 
 export function parseGeoPoint(value: unknown): GeoPoint {
@@ -76,6 +101,12 @@ export function parseGeoPoint(value: unknown): GeoPoint {
     !Number.isFinite(lng)
   ) {
     throw new HttpError(400, 'location.lat and location.lng must be finite numbers.');
+  }
+  if (lat < -90 || lat > 90) {
+    throw new HttpError(400, 'location.lat must be between -90 and 90.');
+  }
+  if (lng < -180 || lng > 180) {
+    throw new HttpError(400, 'location.lng must be between -180 and 180.');
   }
   return { lat, lng };
 }

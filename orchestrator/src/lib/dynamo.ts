@@ -2,7 +2,11 @@
  * Shared DynamoDB DocumentClient setup and single-table persistence helpers for DaawatDrop.
  */
 
-import { DynamoDBClient, ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import {
+  DynamoDBClient,
+  ConditionalCheckFailedException,
+  TransactionCanceledException,
+} from '@aws-sdk/client-dynamodb';
 import {
   DynamoDBDocumentClient,
   GetCommand,
@@ -10,11 +14,13 @@ import {
   UpdateCommand,
   DeleteCommand,
   QueryCommand,
+  TransactWriteCommand,
   type GetCommandInput,
   type PutCommandInput,
   type UpdateCommandInput,
   type DeleteCommandInput,
   type QueryCommandInput,
+  type TransactWriteCommandInput,
 } from '@aws-sdk/lib-dynamodb';
 
 export const TABLE_NAME = process.env.TABLE_NAME ?? 'DaawatDropTable';
@@ -151,6 +157,19 @@ export async function queryByGsi<T extends Record<string, unknown>>(
 }
 
 /**
+ * Executes an atomic multi-item DynamoDB transaction.
+ */
+export async function transactWrite(
+  transactItems: NonNullable<TransactWriteCommandInput['TransactItems']>,
+): Promise<void> {
+  await docClient.send(
+    new TransactWriteCommand({
+      TransactItems: transactItems,
+    }),
+  );
+}
+
+/**
  * Type guard to detect atomic lock conflicts (e.g., double-claim race condition).
  */
 export function isConditionalCheckFailed(error: unknown): boolean {
@@ -160,5 +179,18 @@ export function isConditionalCheckFailed(error: unknown): boolean {
       error !== null &&
       'name' in error &&
       (error as { name?: string }).name === 'ConditionalCheckFailedException')
+  );
+}
+
+/**
+ * Type guard to detect DynamoDB transaction cancellations (e.g., concurrent surplus trigger).
+ */
+export function isTransactionCanceled(error: unknown): boolean {
+  return (
+    error instanceof TransactionCanceledException ||
+    (typeof error === 'object' &&
+      error !== null &&
+      'name' in error &&
+      (error as { name?: string }).name === 'TransactionCanceledException')
   );
 }

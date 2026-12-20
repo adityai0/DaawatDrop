@@ -15,13 +15,13 @@ Parameters:
     Description: Verified sender email address in Amazon SES (ap-south-1)
   FrontendBaseUrl:
     Type: String
-    Default: http://localhost:3000
+    Default: https://daawatdrop.vercel.app
     Description: Public frontend base URL for signed claim links (no trailing slash)
   ClaimLinkSecret:
     Type: String
     NoEcho: true
-    Default: daawatdrop-dev-secret
-    Description: HMAC secret used to sign and verify per-NGO claim links
+    MinLength: 24
+    Description: HMAC secret (min 24 chars) used to sign and verify per-NGO claim links
 
 Globals:
   Function:
@@ -47,6 +47,9 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: !Ref StageName
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
       CorsConfiguration:
         AllowMethods:
           - GET
@@ -56,7 +59,8 @@ Resources:
           - DELETE
           - OPTIONS
         AllowOrigins:
-          - '*' # TODO: Restrict to the deployed web-app origin before production
+          - https://daawatdrop.vercel.app
+          - http://localhost:3000
         AllowHeaders:
           - Content-Type
           - Authorization
@@ -249,8 +253,7 @@ Resources:
             - Effect: Allow
               Action:
                 - ses:SendEmail
-                - ses:SendRawEmail
-              Resource: '*'
+              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
       Events:
         TriggerSurplusApi:
           Type: HttpApi
@@ -274,6 +277,60 @@ Resources:
           Properties:
             ApiId: !Ref DaawatDropApi
             Path: /surplus/{batchId}/claim
+            Method: POST
+
+  DeliverBatchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-deliver-batch-${StageName}
+      Handler: dist/handlers/deliverBatch.handler
+      Description: Marks a claimed surplus batch and parent event as DELIVERED
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - states:StopExecution
+              Resource: !Sub arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:daawat-drop-surplus-rescue-${StageName}:*
+      Events:
+        DeliverBatchApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DaawatDropApi
+            Path: /surplus/{batchId}/deliver
+            Method: POST
+
+  CancelAndEscalateBatchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub daawat-drop-cancel-escalate-${StageName}
+      Handler: dist/handlers/cancelAndEscalateBatch.handler
+      Description: Releases a claimed pickup, excludes the NGO, alerts backup/primary NGOs via SES, and restarts escalation
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref SurplusRescueStateMachine
+          RESCUE_WAIT_SECONDS: '30'
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DaawatDropTable
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt SurplusRescueStateMachine.Name
+        - Statement:
+            - Effect: Allow
+              Action:
+                - states:StopExecution
+              Resource: !Sub arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:daawat-drop-surplus-rescue-${StageName}:*
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+      Events:
+        CancelAndEscalateBatchApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DaawatDropApi
+            Path: /surplus/{batchId}/cancel-and-escalate
             Method: POST
 
   GetBatchFunction:
@@ -306,8 +363,7 @@ Resources:
             - Effect: Allow
               Action:
                 - ses:SendEmail
-                - ses:SendRawEmail
-              Resource: '*'
+              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
 
 Outputs:
   ApiEndpoint:

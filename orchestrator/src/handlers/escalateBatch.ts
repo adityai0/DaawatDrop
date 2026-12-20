@@ -57,7 +57,7 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
     throw new Error(`Surplus batch ${batchId} not found.`);
   }
 
-  if (batch.status === 'CLAIMED' || batch.status === 'EXPIRED') {
+  if (batch.status === 'CLAIMED' || batch.status === 'EXPIRED' || batch.status === 'DELIVERED') {
     return {
       batchId,
       status: batch.status,
@@ -74,7 +74,8 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
       Key: Keys.batch(batchId),
       UpdateExpression:
         'SET #status = :escalated, escalationCount = if_not_exists(escalationCount, :zero) + :inc, GSI1PK = :gsiEscalated, updatedAt = :updatedAt',
-      ConditionExpression: '#status <> :claimed AND #status <> :expired',
+      ConditionExpression:
+        '#status <> :claimed AND #status <> :expired AND #status <> :delivered',
       ExpressionAttributeNames: {
         '#status': 'status',
       },
@@ -82,6 +83,7 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
         ':escalated': 'ESCALATED',
         ':claimed': 'CLAIMED',
         ':expired': 'EXPIRED',
+        ':delivered': 'DELIVERED',
         ':zero': 0,
         ':inc': 1,
         ':gsiEscalated': `CITY#${batch.city}#ESCALATED`,
@@ -107,7 +109,10 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
     getRecord<EventRecord>(Keys.event(batch.eventId)).catch(() => null),
   ]);
 
-  const activeBackups = backupNgos.filter((ngo) => ngo.isActive !== false);
+  const excludedSet = new Set(updated?.excludedNgoIds ?? batch.excludedNgoIds ?? []);
+  const activeBackups = backupNgos.filter(
+    (ngo) => ngo.isActive !== false && !excludedSet.has(ngo.ngoId),
+  );
   const backupRecipients = activeBackups
     .map((ngo) => ({ ngo, email: getNgoEmail(ngo) }))
     .filter((entry): entry is { ngo: NgoRecord; email: string } => Boolean(entry.email));
@@ -148,7 +153,8 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
       await updateRecord({
         Key: Keys.batch(batchId),
         UpdateExpression: 'SET escalatedNgoIds = :escalatedNgoIds, updatedAt = :updatedAt',
-        ConditionExpression: '#status <> :claimed AND #status <> :expired',
+        ConditionExpression:
+          '#status <> :claimed AND #status <> :expired AND #status <> :delivered',
         ExpressionAttributeNames: {
           '#status': 'status',
         },
@@ -157,6 +163,7 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
           ':updatedAt': new Date().toISOString(),
           ':claimed': 'CLAIMED',
           ':expired': 'EXPIRED',
+          ':delivered': 'DELIVERED',
         },
       });
     } catch (error) {

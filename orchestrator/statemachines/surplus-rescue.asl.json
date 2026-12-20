@@ -28,7 +28,7 @@
     },
     "IsClaimed?": {
       "Type": "Choice",
-      "Comment": "Routes claimed or already-expired batches to terminal states, expires after 2 escalations, or escalates to backup NGOs",
+      "Comment": "Routes claimed, delivered, or already-expired batches to terminal states, expires after maxEscalationCount (default 2), or escalates to backup NGOs",
       "Choices": [
         {
           "And": [
@@ -51,6 +51,19 @@
             },
             {
               "Variable": "$.batchRecord.Item.status.S",
+              "StringEquals": "DELIVERED"
+            }
+          ],
+          "Next": "BatchDelivered"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.batchRecord.Item.status.S",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.batchRecord.Item.status.S",
               "StringEquals": "EXPIRED"
             }
           ],
@@ -58,6 +71,27 @@
         },
         {
           "And": [
+            {
+              "Variable": "$.maxEscalationCount",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.escalation.escalationCount",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.escalation.escalationCount",
+              "NumericGreaterThanEqualsPath": "$.maxEscalationCount"
+            }
+          ],
+          "Next": "MarkExpired"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.maxEscalationCount",
+              "IsPresent": false
+            },
             {
               "Variable": "$.escalation.escalationCount",
               "IsPresent": true
@@ -83,13 +117,17 @@
       "Type": "Succeed",
       "Comment": "Workflow completes because an NGO claimed the surplus batch in time"
     },
+    "BatchDelivered": {
+      "Type": "Succeed",
+      "Comment": "Workflow completes because the surplus batch was delivered and confirmed by the host"
+    },
     "BatchExpired": {
       "Type": "Succeed",
       "Comment": "Workflow completes cleanly because the surplus batch expired unclaimed"
     },
     "MarkExpired": {
       "Type": "Task",
-      "Comment": "Marks an unclaimed batch EXPIRED while guarding against a concurrent claim",
+      "Comment": "Marks an unclaimed batch EXPIRED while guarding against a concurrent claim or delivery",
       "Resource": "arn:aws:states:::dynamodb:updateItem",
       "Parameters": {
         "TableName": "${SurplusTableName}",
@@ -102,7 +140,7 @@
           }
         },
         "UpdateExpression": "SET #status = :expired, GSI1PK = :gsiExpired",
-        "ConditionExpression": "#status <> :claimed",
+        "ConditionExpression": "#status <> :claimed AND #status <> :delivered",
         "ExpressionAttributeNames": {
           "#status": "status"
         },
@@ -112,6 +150,9 @@
           },
           ":claimed": {
             "S": "CLAIMED"
+          },
+          ":delivered": {
+            "S": "DELIVERED"
           },
           ":gsiExpired": {
             "S.$": "States.Format('CITY#{}#EXPIRED', $.city)"

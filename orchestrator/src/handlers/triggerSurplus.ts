@@ -6,9 +6,11 @@ import { randomUUID } from 'node:crypto';
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import {
   Keys,
+  TABLE_NAME,
   getRecord,
-  putRecord,
+  isTransactionCanceled,
   queryByGsi,
+  transactWrite,
   updateRecord,
   type DynamoGsiKey,
   type DynamoRecordKey,
@@ -39,26 +41,37 @@ function getNgoEmail(ngo: NGO & Record<string, unknown>): string | undefined {
 
 const DEFAULT_PICKUP_WINDOW_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_WAIT_SECONDS = 30;
+const MAX_WAIT_SECONDS = 86400;
+const MAX_SURPLUS_ITEMS = 50;
+const MAX_SURPLUS_KG = 50000;
 const KG_PER_SERVING = 0.35;
 
 function resolveWaitSeconds(override: unknown): number {
   if (override !== undefined) {
-    if (typeof override !== 'number' || !Number.isInteger(override) || override <= 0) {
-      throw new HttpError(400, 'waitSeconds must be a positive integer.');
+    if (
+      typeof override !== 'number' ||
+      !Number.isInteger(override) ||
+      override < 1 ||
+      override > MAX_WAIT_SECONDS
+    ) {
+      throw new HttpError(400, `waitSeconds must be an integer between 1 and ${MAX_WAIT_SECONDS}.`);
     }
     return override;
   }
 
   const parsedEnv = Number(process.env.RESCUE_WAIT_SECONDS ?? DEFAULT_WAIT_SECONDS);
-  if (!Number.isFinite(parsedEnv) || parsedEnv <= 0) {
+  if (!Number.isFinite(parsedEnv) || parsedEnv < 1) {
     return DEFAULT_WAIT_SECONDS;
   }
-  return Math.floor(parsedEnv);
+  return Math.min(MAX_WAIT_SECONDS, Math.floor(parsedEnv));
 }
 
 function parseSurplusItems(value: unknown): SurplusItem[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new HttpError(400, 'items must be a non-empty array when provided.');
+  }
+  if (value.length > MAX_SURPLUS_ITEMS) {
+    throw new HttpError(400, `items must contain at most ${MAX_SURPLUS_ITEMS} entries.`);
   }
 
   return value.map((item, idx) => {
@@ -66,17 +79,52 @@ function parseSurplusItems(value: unknown): SurplusItem[] {
       throw new HttpError(400, `items[${idx}] must be an object.`);
     }
     const { name, surplusKg, isVeg } = item as Record<string, unknown>;
-    if (typeof name !== 'string' || !name.trim()) {
-      throw new HttpError(400, `items[${idx}].name must be a non-empty string.`);
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
+      throw new HttpError(400, `items[${idx}].name must be a non-empty string (max 120 chars).`);
     }
-    if (typeof surplusKg !== 'number' || !Number.isFinite(surplusKg) || surplusKg < 0) {
-      throw new HttpError(400, `items[${idx}].surplusKg must be a non-negative number.`);
+    if (
+      typeof surplusKg !== 'number' ||
+      !Number.isFinite(surplusKg) ||
+      surplusKg < 0 ||
+      surplusKg > MAX_SURPLUS_KG
+    ) {
+      throw new HttpError(400, `items[${idx}].surplusKg must be between 0 and ${MAX_SURPLUS_KG}.`);
     }
     if (typeof isVeg !== 'boolean') {
       throw new HttpError(400, `items[${idx}].isVeg must be a boolean.`);
     }
     return { name: name.trim(), surplusKg, isVeg };
   });
+}
+
+const BLOCKING_BATCH_STATUSES = new Set(['AVAILABLE', 'ESCALATED', 'CLAIMED', 'DELIVERED']);
+
+async function buildConflictIfActiveBatchExists(
+  parentEvent: EventRecord,
+): Promise<{ status: number; body: Record<string, unknown> } | null> {
+  if (!parentEvent.activeBatchId) {
+    return null;
+  }
+
+  const activeBatch = await getRecord<SurplusBatchRecord>(Keys.batch(parentEvent.activeBatchId));
+  if (!activeBatch || !BLOCKING_BATCH_STATUSES.has(activeBatch.status)) {
+    return null;
+  }
+
+  const message =
+    activeBatch.status === 'DELIVERED'
+      ? 'Surplus for this event has already been delivered.'
+      : `An active surplus batch (${activeBatch.status}) already exists for this event.`;
+
+  return {
+    status: 409,
+    body: {
+      message,
+      error: message,
+      activeBatchId: activeBatch.batchId,
+      status: activeBatch.status,
+    },
+  };
 }
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
@@ -92,6 +140,11 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     const parentEvent = await getRecord<EventRecord>(Keys.event(eventId));
     if (!parentEvent) {
       throw new HttpError(404, `Event ${eventId} not found.`);
+    }
+
+    const existingConflict = await buildConflictIfActiveBatchExists(parentEvent);
+    if (existingConflict) {
+      return jsonResponse(existingConflict.status, existingConflict.body);
     }
 
     let items: SurplusItem[];
@@ -165,7 +218,53 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       ...batch,
     };
 
-    await putRecord(record, 'attribute_not_exists(PK)');
+    try {
+      await transactWrite([
+        {
+          Put: {
+            TableName: TABLE_NAME,
+            Item: record,
+            ConditionExpression: 'attribute_not_exists(PK)',
+          },
+        },
+        {
+          Update: {
+            TableName: TABLE_NAME,
+            Key: Keys.event(eventId),
+            UpdateExpression:
+              'SET activeBatchId = :batchId, #status = :surplusActive, updatedAt = :now',
+            ConditionExpression: parentEvent.activeBatchId
+              ? 'attribute_exists(PK) AND activeBatchId = :prevBatchId'
+              : 'attribute_exists(PK) AND attribute_not_exists(activeBatchId)',
+            ExpressionAttributeNames: {
+              '#status': 'status',
+            },
+            ExpressionAttributeValues: {
+              ':batchId': batchId,
+              ':surplusActive': 'SURPLUS_ACTIVE',
+              ':now': createdAt,
+              ...(parentEvent.activeBatchId ? { ':prevBatchId': parentEvent.activeBatchId } : {}),
+            },
+          },
+        },
+      ]);
+    } catch (error) {
+      if (isTransactionCanceled(error)) {
+        const latestEvent = await getRecord<EventRecord>(Keys.event(eventId));
+        if (latestEvent) {
+          const conflict = await buildConflictIfActiveBatchExists(latestEvent);
+          if (conflict) {
+            return jsonResponse(conflict.status, conflict.body);
+          }
+        }
+        return jsonResponse(409, {
+          message: 'Another surplus batch was just triggered for this event. Please refresh.',
+          error: 'Another surplus batch was just triggered for this event. Please refresh.',
+          activeBatchId: latestEvent?.activeBatchId,
+        });
+      }
+      throw error;
+    }
 
     // Query active PRIMARY NGOs in the event city and send each a unique signed SES claim link
     const primaryNgos = await queryByGsi<NgoRecord>(`NGO#${parentEvent.city}`, 'PRIMARY');
@@ -207,6 +306,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       city: parentEvent.city,
       venue: parentEvent.venue,
       waitSeconds,
+      maxEscalationCount: 2,
       eventId,
       estimatedServings,
       notifiedCount,

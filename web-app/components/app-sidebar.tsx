@@ -24,9 +24,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { cn } from '@/lib/utils';
 
 const HOST_NAV_ITEMS = [
   {
@@ -62,26 +62,18 @@ function SidebarMenuNav() {
   const { setOpenMobile } = useSidebar();
 
   return (
-    <SidebarMenu className="gap-1">
+    <SidebarMenu>
       {HOST_NAV_ITEMS.map(({ href, label, icon: Icon, isActive }) => {
         const active = isActive(pathname);
         return (
           <SidebarMenuItem key={href}>
             <SidebarMenuButton
               isActive={active}
+              tooltip={label}
+              size="default"
               render={<Link href={href} onClick={() => setOpenMobile(false)} />}
-              className={cn(
-                'h-10 rounded-sm border px-3 text-sm transition-colors',
-                active
-                  ? 'border-[#E2EBE5] border-l-2 border-l-[#14532D] bg-[#FFFFFF] font-semibold text-[#14532D] shadow-xs hover:bg-[#FFFFFF] hover:text-[#14532D]'
-                  : 'border-transparent text-[#526057] hover:border-[#E2EBE5] hover:bg-[#FFFFFF]/70 hover:text-[#141815]',
-              )}
             >
-              <Icon
-                size={16}
-                strokeWidth={1.75}
-                className={active ? 'text-[#14532D]' : 'text-[#526057]'}
-              />
+              <Icon className={active ? 'text-[#2563EB]' : undefined} />
               <span>{label}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -95,45 +87,48 @@ export function AppSidebar() {
   const { setOpenMobile } = useSidebar();
 
   return (
-    <Sidebar
-      collapsible="offcanvas"
-      className="inset-y-auto top-14 bottom-0 !h-[calc(100svh-3.5rem)] border-r border-[#E2EBE5] bg-[#EDF5F0]"
-    >
-      <SidebarHeader className="border-b border-[#E2EBE5] px-4 py-4">
-        <div className="flex items-center gap-2.5">
-          <Image
-            src="/dd_logo.png"
-            alt="DaawatDrop"
-            width={2048}
-            height={2048}
-            className="h-7 w-7 object-contain"
-          />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-tight text-[#141815]">
-              DaawatDrop
-            </p>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#14532D]">
-              HOST CONSOLE
-            </p>
-          </div>
-        </div>
+    <Sidebar collapsible="icon" variant="sidebar">
+      <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              tooltip="DaawatDrop"
+              render={<Link href="/" onClick={() => setOpenMobile(false)} />}
+            >
+              <Image
+                src="/dd_logo.png"
+                alt="DaawatDrop"
+                width={2048}
+                height={2048}
+                className="size-7 shrink-0 rounded-sm object-contain"
+              />
+              <div className="grid flex-1 text-left leading-tight">
+                <span className="truncate text-sm font-semibold tracking-[0.03em] text-[#0A0A0A]">DaawatDrop</span>
+                <span className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-[#525252]">
+                  Host Console
+                </span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="px-2 py-3">
+      <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="px-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#526057]">
-            OPERATIONS
-          </SidebarGroupLabel>
-          <SidebarGroupContent className="mt-1">
+          <SidebarGroupLabel className="uppercase tracking-[0.16em]">Operations</SidebarGroupLabel>
+          <SidebarGroupContent>
             <Suspense
               fallback={
-                <div className="space-y-1">
+                <SidebarMenu>
                   {HOST_NAV_ITEMS.map((item) => (
-                    <div key={item.href} className="px-3 py-2 text-sm text-[#526057]">
-                      {item.label}
-                    </div>
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton disabled>
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
                   ))}
-                </div>
+                </SidebarMenu>
               }
             >
               <SidebarMenuNav />
@@ -142,23 +137,29 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-[#E2EBE5] p-3">
-        <Link
-          href="/claim"
-          onClick={() => setOpenMobile(false)}
-          className="flex items-center justify-between rounded-sm border border-[#E2EBE5] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#141815] transition-colors hover:bg-[#F9FCFA] hover:text-[#14532D]"
-        >
-          <span>NGO Claim Portal</span>
-          <ExternalLink size={12} strokeWidth={1.75} />
-        </Link>
-        <Link
-          href="/"
-          onClick={() => setOpenMobile(false)}
-          className="inline-flex items-center gap-2 px-2 py-1.5 font-mono text-xs font-medium text-[#526057] transition-colors hover:text-[#14532D]"
-        >
-          <ArrowLeft size={13} strokeWidth={1.75} />
-          Back to Site
-        </Link>
+      <SidebarSeparator />
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="NGO Claim Portal"
+              render={<Link href="/claim" onClick={() => setOpenMobile(false)} />}
+            >
+              <ExternalLink />
+              <span>NGO Claim Portal</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Back to Site"
+              render={<Link href="/" onClick={() => setOpenMobile(false)} />}
+            >
+              <ArrowLeft />
+              <span>Back to Site</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
 
       <SidebarRail />

@@ -11,31 +11,27 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Building2, CalendarDays, MapPin, Package, RefreshCw, Utensils } from 'lucide-react';
-import { NgoTierBadge, StatusBadge } from '@/components/status-badge';
-import { BRAND_PRIMARY_BTN_CLASS, BRAND_SECONDARY_BTN_CLASS } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ErrorBanner } from '@/components/ui/error-banner';
-import { BatchGridSkeleton, KpiStripSkeleton, MapSkeleton } from '@/components/ui/skeletons';
+import { MapPin, RefreshCw } from 'lucide-react';
+import { FlatErrorBanner, FlatKpiSkeleton, FlatMapSkeleton } from '@/components/flat-states';
 import { getEvents, getNgos, getSurplusBatches } from '@/lib/api';
-import type { Event, NGO, SurplusBatch, SurplusBatchStatus } from '@/lib/types';
+import { SECONDARY_BTN_CLASS } from '@/lib/styles';
+import type { Event, NGO, SurplusBatch } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const RescueMap = dynamic(() => import('@/components/RescueMap'), {
   ssr: false,
-  loading: () => <MapSkeleton className="h-[400px] w-full" />,
+  loading: () => <FlatMapSkeleton className="h-[460px] w-full" />,
 });
 
-const STATUS_FILTERS: SurplusBatchStatus[] = ['AVAILABLE', 'ESCALATED', 'CLAIMED', 'EXPIRED'];
 const DEFAULT_CITY = 'Jabalpur';
+const JABALPUR_CENTER = { lat: 23.1686, lng: 79.9339 };
 
 interface LandingContextValue {
   city: string;
   setCity: (city: string) => void;
-  statusFilter: SurplusBatchStatus;
-  setStatusFilter: (status: SurplusBatchStatus) => void;
   events: Event[];
-  batches: SurplusBatch[];
+  openBatches: SurplusBatch[];
+  claimedBatches: SurplusBatch[];
   ngos: NGO[];
   loading: boolean;
   refreshing: boolean;
@@ -56,53 +52,60 @@ function useLandingData(): LandingContextValue {
 
 export function LandingDataProvider({ children }: { children: ReactNode }) {
   const [city, setCity] = useState(DEFAULT_CITY);
-  const [statusFilter, setStatusFilter] = useState<SurplusBatchStatus>('AVAILABLE');
   const [events, setEvents] = useState<Event[]>([]);
-  const [batches, setBatches] = useState<SurplusBatch[]>([]);
+  const [openBatches, setOpenBatches] = useState<SurplusBatch[]>([]);
+  const [claimedBatches, setClaimedBatches] = useState<SurplusBatch[]>([]);
   const [ngos, setNgos] = useState<NGO[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [lastSync, setLastSync] = useState('');
 
-  const fetchAll = useCallback(
-    async (targetCity: string, targetStatus: SurplusBatchStatus, isManual = false) => {
-      if (isManual) setRefreshing(true);
-      setError('');
-      try {
-        const [evts, batchList, ngoList] = await Promise.all([
-          getEvents(),
-          getSurplusBatches(targetCity, targetStatus),
-          getNgos(targetCity),
-        ]);
-        setEvents(evts);
-        setBatches(batchList);
-        setNgos(ngoList);
-        setLastSync(new Date().toLocaleTimeString([], { hour12: false }));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load live rescue data.');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [],
-  );
+  const fetchAll = useCallback(async (targetCity: string, isManual = false) => {
+    if (isManual) setRefreshing(true);
+    setError('');
+    try {
+      const [evts, available, escalated, claimed, ngoList] = await Promise.all([
+        getEvents(),
+        getSurplusBatches(targetCity, 'AVAILABLE'),
+        getSurplusBatches(targetCity, 'ESCALATED'),
+        getSurplusBatches(targetCity, 'CLAIMED'),
+        getNgos(targetCity),
+      ]);
+      setEvents(evts);
+      setOpenBatches([...available, ...escalated]);
+      setClaimedBatches(claimed);
+      setNgos(ngoList);
+      setLastSync(new Date().toLocaleTimeString([], { hour12: false }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load current figures.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getEvents(), getSurplusBatches(city, statusFilter), getNgos(city)])
-      .then(([evts, batchList, ngoList]) => {
+    Promise.all([
+      getEvents(),
+      getSurplusBatches(city, 'AVAILABLE'),
+      getSurplusBatches(city, 'ESCALATED'),
+      getSurplusBatches(city, 'CLAIMED'),
+      getNgos(city),
+    ])
+      .then(([evts, available, escalated, claimed, ngoList]) => {
         if (cancelled) return;
         setEvents(evts);
-        setBatches(batchList);
+        setOpenBatches([...available, ...escalated]);
+        setClaimedBatches(claimed);
         setNgos(ngoList);
         setLastSync(new Date().toLocaleTimeString([], { hour12: false }));
         setError('');
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Failed to load live rescue data.');
+        setError(err instanceof Error ? err.message : 'Unable to load current figures.');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -111,21 +114,20 @@ export function LandingDataProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [city, statusFilter]);
+  }, [city]);
 
   const refresh = useCallback(() => {
-    void fetchAll(city, statusFilter, true);
-  }, [city, statusFilter, fetchAll]);
+    void fetchAll(city, true);
+  }, [city, fetchAll]);
 
   return (
     <LandingContext.Provider
       value={{
         city,
         setCity,
-        statusFilter,
-        setStatusFilter,
         events,
-        batches,
+        openBatches,
+        claimedBatches,
         ngos,
         loading,
         refreshing,
@@ -140,44 +142,44 @@ export function LandingDataProvider({ children }: { children: ReactNode }) {
 }
 
 export function HeroKpiStrip() {
-  const { events, batches, ngos, loading, error, refresh } = useLandingData();
+  const { events, openBatches, claimedBatches, ngos, loading, error, refresh } = useLandingData();
 
-  const totalKg = useMemo(
-    () => Number(batches.reduce((sum, b) => sum + b.totalKg, 0).toFixed(1)),
-    [batches],
-  );
+  const totalSurplusKg = useMemo(() => {
+    const combined = [...openBatches, ...claimedBatches];
+    return Number(combined.reduce((sum, b) => sum + b.totalKg, 0).toFixed(1));
+  }, [openBatches, claimedBatches]);
 
   if (loading) {
-    return <KpiStripSkeleton columns={3} className="mt-10" />;
+    return <FlatKpiSkeleton columns={3} />;
   }
 
   if (error) {
-    return <ErrorBanner message={error} onRetry={refresh} className="mt-10" />;
+    return <FlatErrorBanner message={error} onRetry={refresh} />;
   }
 
   return (
-    <div className="mt-10 grid grid-cols-3 divide-x divide-[#E2EBE5] border border-[#E2EBE5] bg-[#FFFFFF]">
-      <div className="p-4 sm:p-5">
-        <p className="font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
-          {totalKg}
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="flex min-w-0 flex-col justify-between rounded-sm border border-[#E0E0E0] bg-white p-4 sm:p-5">
+        <p className="font-mono text-[clamp(1.4rem,2.2vw,2.1rem)] font-semibold leading-none text-[#16A34A]">
+          {totalSurplusKg}
         </p>
-        <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#526057]">
-          ACTIVE SURPLUS KG
+        <p className="mt-3 font-mono text-[10px] font-medium uppercase leading-snug tracking-[0.16em] text-[#525252] sm:whitespace-nowrap sm:text-[11px]">
+          SURPLUS KG
         </p>
       </div>
-      <div className="p-4 sm:p-5">
-        <p className="font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
+      <div className="flex min-w-0 flex-col justify-between rounded-sm border border-[#E0E0E0] bg-white p-4 sm:p-5">
+        <p className="font-mono text-[clamp(1.4rem,2.2vw,2.1rem)] font-semibold leading-none text-[#0A0A0A]">
           {ngos.length}
         </p>
-        <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#526057]">
+        <p className="mt-3 font-mono text-[10px] font-medium uppercase leading-snug tracking-[0.16em] text-[#525252] sm:whitespace-nowrap sm:text-[11px]">
           VERIFIED NGOS
         </p>
       </div>
-      <div className="p-4 sm:p-5">
-        <p className="font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#14532D]">
+      <div className="flex min-w-0 flex-col justify-between rounded-sm border border-[#E0E0E0] bg-white p-4 sm:p-5">
+        <p className="font-mono text-[clamp(1.4rem,2.2vw,2.1rem)] font-semibold leading-none text-[#0A0A0A]">
           {events.length}
         </p>
-        <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#526057]">
+        <p className="mt-3 font-mono text-[10px] font-medium uppercase leading-snug tracking-[0.16em] text-[#525252] sm:whitespace-nowrap sm:text-[11px]">
           LIVE EVENTS
         </p>
       </div>
@@ -185,335 +187,141 @@ export function HeroKpiStrip() {
   );
 }
 
-export function HeroRescueMap() {
-  const { city, events, batches, ngos, loading } = useLandingData();
+export function ImpactMetricsGrid() {
+  const { events, openBatches, claimedBatches, ngos, loading, error, refresh } = useLandingData();
+
+  const stats = useMemo(() => {
+    const allTracked = [...openBatches, ...claimedBatches];
+    const rescuedKg = Number(claimedBatches.reduce((sum, b) => sum + b.totalKg, 0).toFixed(1));
+    const totalMeals = allTracked.reduce((sum, b) => sum + b.estimatedServings, 0);
+    return { rescuedKg, totalMeals, openCount: openBatches.length };
+  }, [openBatches, claimedBatches]);
+
+  if (loading) {
+    return <FlatKpiSkeleton columns={4} className="mt-10" />;
+  }
+
+  if (error) {
+    return <FlatErrorBanner message={error} onRetry={refresh} className="mt-10" />;
+  }
 
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
-          LIVE GEOSPATIAL GRID · {city.toUpperCase()}
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#14532D]/25 bg-[#EAF4EC] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase text-[#14532D]">
-          <span className="size-1.5 animate-pulse rounded-full bg-[#14532D]" />
-          OPENSTREETMAP · MONO
-        </span>
+    <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-6 sm:p-7">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
+          MEALS TRACKED
+        </p>
+        <p className="mt-3 font-mono text-[clamp(1.75rem,2.8vw,2.75rem)] font-semibold leading-none text-[#16A34A]">
+          {stats.totalMeals}
+        </p>
+        <p className="mt-2.5 text-sm leading-relaxed text-[#666666]">
+          Estimated portions across active and claimed pickups.
+        </p>
       </div>
-
-      {loading ? (
-        <MapSkeleton className="h-[400px] w-full" />
-      ) : (
-        <RescueMap
-          events={events}
-          batches={batches}
-          ngos={ngos}
-          loading={loading}
-          className="h-[400px] w-full"
-        />
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-[#E2EBE5] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-[#526057]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 bg-[#141815]" /> Event Venue
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 bg-[#14532D]" /> Available
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 bg-amber-700" /> Escalated
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rotate-45 bg-[#14532D]" /> Primary NGO
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rotate-45 bg-[#526057]" /> Backup NGO
-        </span>
+      <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-6 sm:p-7">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
+          KG RESCUED
+        </p>
+        <p className="mt-3 font-mono text-[clamp(1.75rem,2.8vw,2.75rem)] font-semibold leading-none text-[#0A0A0A]">
+          {stats.rescuedKg}
+        </p>
+        <p className="mt-2.5 text-sm leading-relaxed text-[#666666]">
+          Surplus food claimed by verified NGO partners.
+        </p>
       </div>
-    </>
+      <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-6 sm:p-7">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
+          OPEN PICKUPS
+        </p>
+        <p className="mt-3 font-mono text-[clamp(1.75rem,2.8vw,2.75rem)] font-semibold leading-none text-[#0A0A0A]">
+          {stats.openCount}
+        </p>
+        <p className="mt-2.5 text-sm leading-relaxed text-[#666666]">
+          Batches currently waiting for a volunteer team.
+        </p>
+      </div>
+      <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-6 sm:p-7">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
+          LOCAL REACH
+        </p>
+        <p className="mt-3 font-mono text-[clamp(1.75rem,2.8vw,2.75rem)] font-semibold leading-none text-[#0A0A0A]">
+          {ngos.length + events.length}
+        </p>
+        <p className="mt-2.5 text-sm leading-relaxed text-[#666666]">
+          Combined partner NGOs and active event venues.
+        </p>
+      </div>
+    </div>
   );
 }
 
-export function ImpactLiveFeed() {
-  const {
-    city,
-    setCity,
-    statusFilter,
-    setStatusFilter,
-    events,
-    batches,
-    ngos,
-    loading,
-    refreshing,
-    error,
-    lastSync,
-    refresh,
-  } = useLandingData();
+export function LiveRescueMapSection() {
+  const { city, setCity, events, openBatches, ngos, loading, refreshing, error, lastSync, refresh } =
+    useLandingData();
 
   return (
-    <>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-        <div
-          className="inline-flex flex-wrap divide-x divide-[#E2EBE5] border border-[#E2EBE5] bg-[#FFFFFF]"
-          role="group"
-          aria-label="Surplus status filter"
-        >
-          {STATUS_FILTERS.map((status) => {
-            const active = statusFilter === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                aria-pressed={active}
-                className={cn(
-                  'px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider transition-colors',
-                  active
-                    ? 'bg-[#14532D] text-[#F9FCFA]'
-                    : 'bg-[#FFFFFF] text-[#526057] hover:bg-[#F9FCFA] hover:text-[#141815]',
-                )}
-              >
-                {status}
-              </button>
-            );
-          })}
+    <div>
+      <div className="flex flex-col justify-between gap-4 border-b border-[#EAEAEA] pb-5 md:flex-row md:items-end">
+        <div>
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
+            LIVE RESCUE MAP
+          </p>
+          <h2 className="mt-3 text-[clamp(1.75rem,3.4vw,2.85rem)] font-semibold leading-[1.12] tracking-[0.005em] text-[#0A0A0A]">
+            Venues and NGOs around {city}.
+          </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-sm border border-[#E2EBE5] bg-[#FFFFFF] px-3 py-1.5">
-            <MapPin size={14} strokeWidth={1.75} className="text-[#14532D]" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex h-9 items-center gap-2 rounded-sm border border-[#D4D4D8] bg-white px-3">
+            <MapPin size={14} strokeWidth={1.6} className="shrink-0 text-[#16A34A]" />
             <input
               aria-label="Filter city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="w-24 bg-transparent font-mono text-xs text-[#141815] outline-none"
+              className="w-28 bg-transparent font-mono text-xs leading-none text-[#0A0A0A] outline-none"
               placeholder="City"
             />
           </div>
-
           <button
             type="button"
             onClick={refresh}
             disabled={refreshing}
-            className={cn(
-              BRAND_SECONDARY_BTN_CLASS,
-              'inline-flex h-9 items-center gap-2 px-3 font-mono text-xs disabled:opacity-50',
-            )}
+            className={cn(SECONDARY_BTN_CLASS, 'h-9 px-3 font-mono text-xs disabled:opacity-50')}
           >
             <RefreshCw
               size={13}
-              strokeWidth={1.75}
-              className={cn(refreshing && 'animate-spin text-[#14532D]')}
+              strokeWidth={1.6}
+              className={cn(refreshing && 'animate-spin text-[#2563EB]')}
             />
             Refresh
-            {lastSync && <span className="text-[10px] text-[#526057]">{lastSync}</span>}
+            {lastSync && <span className="text-[10px] text-[#666666]">{lastSync}</span>}
           </button>
-        </div>
-      </div>
-
-      {error && <ErrorBanner message={error} onRetry={refresh} className="mt-6" />}
-
-      {/* Live Surplus Batches Grid */}
-      <div className="mt-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
-            SURPLUS BATCHES ({batches.length})
-          </h3>
-          <Link
-            href="/claim"
-            className="font-mono text-xs font-medium text-[#14532D] hover:underline"
-          >
-            All Pickups →
+          <Link href="/claim" className={cn(SECONDARY_BTN_CLASS, 'h-9 px-3.5 text-xs')}>
+            View Open Pickups
           </Link>
         </div>
+      </div>
 
+      {error && <FlatErrorBanner message={error} onRetry={refresh} className="mt-6" />}
+
+      <div className="mt-6">
         {loading ? (
-          <BatchGridSkeleton count={3} />
-        ) : batches.length === 0 ? (
-          <EmptyState
-            icon={Package}
-            kicker={`GSI1 · CITY#${city.toUpperCase()}#${statusFilter}`}
-            title={`No ${statusFilter.toLowerCase()} batches in ${city}`}
-            description="Trigger a surplus pickup from a Host Console or switch status filters to inspect live DynamoDB records."
-            action={
-              <Link
-                href="/host/events"
-                className={cn(
-                  BRAND_PRIMARY_BTN_CLASS,
-                  'inline-flex h-9 items-center px-4 font-mono text-xs',
-                )}
-              >
-                Open Events Console →
-              </Link>
-            }
-          />
+          <FlatMapSkeleton className="h-[460px] w-full rounded-sm border-[#E5E5E5]" />
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-            {batches.map((batch) => (
-              <article
-                key={batch.batchId}
-                className="flex flex-col justify-between border border-[#E2EBE5] bg-[#FFFFFF] p-4 sm:p-5 lg:p-6"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusBadge status={batch.status} />
-                    <span className="font-mono text-xs font-semibold text-[#141815]">
-                      {batch.totalKg} kg · {batch.estimatedServings} meals
-                    </span>
-                  </div>
-                  <h4 className="mt-4 text-lg font-semibold tracking-tight text-[#141815]">
-                    {batch.venue}
-                  </h4>
-                  <p className="mt-1 font-mono text-[11px] text-[#526057]">{batch.batchId}</p>
-                  {batch.claimedByNgoName && (
-                    <p className="mt-2 border-l-2 border-[#14532D] pl-2.5 font-mono text-xs text-[#141815]">
-                      Claimed by: {batch.claimedByNgoName}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-[#E2EBE5] pt-4">
-                  <Link
-                    href={`/claim/${encodeURIComponent(batch.batchId)}`}
-                    className={cn(
-                      BRAND_PRIMARY_BTN_CLASS,
-                      'inline-flex h-9 items-center justify-center px-3 font-mono text-xs',
-                    )}
-                  >
-                    Claim Portal →
-                  </Link>
-                  <Link
-                    href={`/host/${encodeURIComponent(batch.eventId)}`}
-                    className={cn(
-                      BRAND_SECONDARY_BTN_CLASS,
-                      'inline-flex h-9 items-center justify-center px-3 font-mono text-xs',
-                    )}
-                  >
-                    Host Console
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
+          <RescueMap
+            events={events}
+            batches={openBatches}
+            ngos={ngos}
+            loading={loading}
+            center={JABALPUR_CENTER}
+            zoom={13}
+            fitToPins={false}
+            showControls={true}
+            showLegend={true}
+            className="h-[460px] w-full"
+          />
         )}
       </div>
-
-      {/* Active Events & Partner NGOs Split */}
-      <div className="mt-10 grid grid-cols-1 divide-y divide-[#E2EBE5] border border-[#E2EBE5] bg-[#FFFFFF] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-        <div className="p-4 sm:p-5 lg:col-span-7 lg:p-7">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
-              ACTIVE EVENTS ({events.length})
-            </h3>
-            <Link
-              href="/host/events"
-              className="font-mono text-xs font-medium text-[#14532D] hover:underline"
-            >
-              Manage Events →
-            </Link>
-          </div>
-
-          {loading ? (
-            <BatchGridSkeleton count={2} className="lg:grid-cols-2" />
-          ) : events.length === 0 ? (
-            <EmptyState
-              icon={CalendarDays}
-              kicker="NO EVENTS"
-              title="No active wedding events"
-              description="Register an event in the Host Console to start live surplus portion forecasting."
-              action={
-                <Link
-                  href="/host/events"
-                  className={cn(
-                    BRAND_PRIMARY_BTN_CLASS,
-                    'inline-flex h-9 items-center px-4 font-mono text-xs',
-                  )}
-                >
-                  + Create Event
-                </Link>
-              }
-            />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-              {events.map((evt) => (
-                <Link
-                  key={evt.eventId}
-                  href={`/host/${encodeURIComponent(evt.eventId)}`}
-                  className="group border border-[#E2EBE5] bg-[#F9FCFA] p-4 transition-colors hover:border-[#14532D]"
-                >
-                  <div className="flex items-center justify-between font-mono text-[11px]">
-                    <span className="font-semibold text-[#14532D]">{evt.city}</span>
-                    <span className="text-[#526057]">
-                      {evt.tempC !== undefined ? `${evt.tempC}°C` : '—'}
-                    </span>
-                  </div>
-                  <p className="mt-2 font-semibold text-[#141815] group-hover:text-[#14532D]">
-                    {evt.name}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#526057]">{evt.venue}</p>
-                  <div className="mt-3 flex items-center justify-between border-t border-[#E2EBE5] pt-2.5 font-mono text-[11px] text-[#526057]">
-                    <span className="inline-flex items-center gap-1">
-                      <Utensils size={12} strokeWidth={1.75} />
-                      {evt.actualHeadcount ?? evt.expectedHeadcount}/{evt.expectedHeadcount}
-                    </span>
-                    <span className="font-semibold text-[#141815]">Console →</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="p-4 sm:p-5 lg:col-span-5 lg:p-7">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
-              VERIFIED NGOS · {city.toUpperCase()}
-            </h3>
-            <Link
-              href="/host/ngos"
-              className="font-mono text-xs font-medium text-[#14532D] hover:underline"
-            >
-              Directory →
-            </Link>
-          </div>
-
-          {loading ? (
-            <BatchGridSkeleton count={1} className="md:grid-cols-1 lg:grid-cols-1" />
-          ) : ngos.length === 0 ? (
-            <EmptyState
-              icon={Building2}
-              kicker="NO NGOS"
-              title={`No NGOs registered in ${city}`}
-              description="Register PRIMARY or BACKUP NGO partners so SES & SNS alerts reach nearby volunteers."
-              action={
-                <Link
-                  href="/host/ngos"
-                  className={cn(
-                    BRAND_PRIMARY_BTN_CLASS,
-                    'inline-flex h-9 items-center px-4 font-mono text-xs',
-                  )}
-                >
-                  + Register NGO
-                </Link>
-              }
-            />
-          ) : (
-            <div className="divide-y divide-[#E2EBE5] border border-[#E2EBE5] bg-[#F9FCFA]">
-              {ngos.map((ngo) => (
-                <div
-                  key={ngo.ngoId}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#141815]">{ngo.name}</p>
-                    <p className="font-mono text-[11px] text-[#526057]">{ngo.contactPhone}</p>
-                  </div>
-                  <NgoTierBadge tier={ngo.tier} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </>
+    </div>
   );
 }

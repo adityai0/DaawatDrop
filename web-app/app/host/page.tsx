@@ -11,12 +11,15 @@ import {
   RefreshCw,
   Utensils,
 } from 'lucide-react';
+import {
+  FlatBatchGridSkeleton,
+  FlatEmptyState,
+  FlatErrorBanner,
+  FlatKpiSkeleton,
+} from '@/components/flat-states';
 import { StatusBadge } from '@/components/status-badge';
-import { BRAND_PRIMARY_BTN_CLASS, BRAND_SECONDARY_BTN_CLASS } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ErrorBanner } from '@/components/ui/error-banner';
-import { BatchGridSkeleton, KpiStripSkeleton } from '@/components/ui/skeletons';
 import { getEvents, getNgos, getSurplusBatches } from '@/lib/api';
+import { PRIMARY_BTN_CLASS, SECONDARY_BTN_CLASS } from '@/lib/styles';
 import type { Event, NGO, SurplusBatch } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -81,17 +84,17 @@ function HostOverviewContent() {
   );
 
   return (
-    <div className="w-full">
-      <div className="flex flex-col justify-between gap-4 border-b border-[#E2EBE5] bg-[#EDF5F0] px-4 py-6 sm:flex-row sm:items-end sm:px-6 sm:py-8 lg:px-10">
+    <div className="w-full bg-white text-[#0A0A0A]">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#EAEAEA] bg-[#FAFAFA] px-4 py-6 sm:flex-row sm:items-end sm:px-6 sm:py-8 lg:px-10">
         <div>
-          <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#14532D]">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
             HOST CONSOLE / OVERVIEW
           </span>
-          <h1 className="mt-1.5 text-[clamp(1.65rem,3vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#141815]">
+          <h1 className="mt-1.5 text-[clamp(1.65rem,3vw,2.5rem)] font-semibold leading-[1.1] tracking-[0.005em] text-[#0A0A0A]">
             Operations Summary
           </h1>
-          <p className="mt-1 text-[clamp(0.9rem,1.05vw,1.05rem)] leading-relaxed text-[#526057]">
-            Manage winter wedding events, registered NGOs, and live Step Functions rescue batches.
+          <p className="mt-1 text-sm leading-relaxed text-[#525252]">
+            Manage events, partner NGOs, and live surplus pickups across Jabalpur.
           </p>
         </div>
 
@@ -99,52 +102,52 @@ function HostOverviewContent() {
           type="button"
           onClick={() => void refreshData()}
           className={cn(
-            BRAND_SECONDARY_BTN_CLASS,
+            SECONDARY_BTN_CLASS,
             'inline-flex h-9 items-center gap-2 px-3.5 font-mono text-xs',
           )}
         >
-          <RefreshCw size={13} strokeWidth={1.75} /> Refresh
+          <RefreshCw size={13} strokeWidth={1.6} /> Refresh
         </button>
       </div>
 
       {/* KPI Strip */}
       {loading ? (
-        <KpiStripSkeleton columns={4} className="border-x-0 border-t-0" />
+        <FlatKpiSkeleton columns={4} className="border-x-0 border-t-0" />
       ) : (
-        <div className="grid grid-cols-1 divide-y divide-[#E2EBE5] border-b border-[#E2EBE5] bg-[#FFFFFF] sm:grid-cols-2 sm:divide-x xl:grid-cols-4 xl:divide-y-0">
-          <div className="p-4 sm:p-5 lg:px-7">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+        <div className="grid grid-cols-1 gap-3 border-b border-[#EAEAEA] bg-white p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-4 lg:px-10">
+          <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase leading-none tracking-[0.16em] text-[#525252]">
               <span>Events</span>
-              <CalendarDays size={14} strokeWidth={1.75} className="text-[#14532D]" />
+              <CalendarDays size={14} strokeWidth={1.6} className="shrink-0 text-[#0A0A0A]" />
             </div>
-            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
+            <p className="mt-2.5 font-mono text-[clamp(1.5rem,2.4vw,2.25rem)] font-semibold leading-none text-[#0A0A0A]">
               {events.length}
             </p>
           </div>
-          <div className="p-4 sm:p-5 lg:px-7">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+          <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase leading-none tracking-[0.16em] text-[#525252]">
               <span>Open Batches</span>
-              <Package size={14} strokeWidth={1.75} className="text-[#14532D]" />
+              <Package size={14} strokeWidth={1.6} className="shrink-0 text-[#0A0A0A]" />
             </div>
-            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
+            <p className="mt-2.5 font-mono text-[clamp(1.5rem,2.4vw,2.25rem)] font-semibold leading-none text-[#0A0A0A]">
               {batches.length}
             </p>
           </div>
-          <div className="p-4 sm:p-5 lg:px-7">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+          <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase leading-none tracking-[0.16em] text-[#525252]">
               <span>Verified NGOs</span>
-              <Building2 size={14} strokeWidth={1.75} className="text-[#14532D]" />
+              <Building2 size={14} strokeWidth={1.6} className="shrink-0 text-[#0A0A0A]" />
             </div>
-            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#141815]">
+            <p className="mt-2.5 font-mono text-[clamp(1.5rem,2.4vw,2.25rem)] font-semibold leading-none text-[#0A0A0A]">
               {ngos.length}
             </p>
           </div>
-          <div className="p-4 sm:p-5 lg:px-7">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#526057]">
+          <div className="min-w-0 rounded-sm border border-[#E0E0E0] bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase leading-none tracking-[0.16em] text-[#525252]">
               <span>Open Surplus</span>
-              <Utensils size={14} strokeWidth={1.75} className="text-[#14532D]" />
+              <Utensils size={14} strokeWidth={1.6} className="shrink-0 text-[#16A34A]" />
             </div>
-            <p className="mt-2 font-mono text-[clamp(1.5rem,2.5vw,2.5rem)] font-semibold leading-none text-[#14532D]">
+            <p className="mt-2.5 font-mono text-[clamp(1.5rem,2.4vw,2.25rem)] font-semibold leading-none text-[#16A34A]">
               {totalOpenKg} kg
             </p>
           </div>
@@ -153,100 +156,103 @@ function HostOverviewContent() {
 
       <div className="w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
         {error && (
-          <ErrorBanner message={error} onRetry={() => void refreshData()} className="mb-6" />
+          <FlatErrorBanner message={error} onRetry={() => void refreshData()} className="mb-6" />
         )}
 
-        <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 lg:gap-6">
+        <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Link
             href="/host/events"
-            className="flex items-center justify-between border border-[#E2EBE5] bg-[#FFFFFF] p-4 transition-colors hover:border-[#14532D] sm:p-5"
+            className="flex items-center justify-between rounded-sm border border-[#E0E0E0] bg-white p-5 transition-colors hover:border-[#A1A1AA] hover:bg-[#FAFAFA]"
           >
-            <div>
-              <p className="font-mono text-[11px] uppercase text-[#14532D]">CRUD</p>
-              <p className="mt-1 font-semibold text-[#141815]">Manage Events</p>
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#666666]">
+                DIRECTORY
+              </p>
+              <p className="mt-1 font-semibold tracking-[0.015em] text-[#0A0A0A]">Manage Events</p>
             </div>
-            <ArrowRight size={16} strokeWidth={1.75} className="text-[#14532D]" />
+            <ArrowRight size={16} strokeWidth={1.6} className="shrink-0 text-[#2563EB]" />
           </Link>
           <Link
             href="/host/ngos"
-            className="flex items-center justify-between border border-[#E2EBE5] bg-[#FFFFFF] p-4 transition-colors hover:border-[#14532D] sm:p-5"
+            className="flex items-center justify-between rounded-sm border border-[#E0E0E0] bg-white p-5 transition-colors hover:border-[#A1A1AA] hover:bg-[#FAFAFA]"
           >
-            <div>
-              <p className="font-mono text-[11px] uppercase text-[#14532D]">DIRECTORY</p>
-              <p className="mt-1 font-semibold text-[#141815]">Manage NGOs</p>
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#666666]">
+                PARTNERS
+              </p>
+              <p className="mt-1 font-semibold tracking-[0.015em] text-[#0A0A0A]">Manage NGOs</p>
             </div>
-            <ArrowRight size={16} strokeWidth={1.75} className="text-[#14532D]" />
+            <ArrowRight size={16} strokeWidth={1.6} className="shrink-0 text-[#2563EB]" />
           </Link>
           <Link
             href="/host/batches"
-            className="flex items-center justify-between border border-[#E2EBE5] bg-[#FFFFFF] p-4 transition-colors hover:border-[#14532D] sm:p-5"
+            className="flex items-center justify-between rounded-sm border border-[#E0E0E0] bg-white p-5 transition-colors hover:border-[#A1A1AA] hover:bg-[#FAFAFA]"
           >
-            <div>
-              <p className="font-mono text-[11px] uppercase text-[#14532D]">WORKFLOW</p>
-              <p className="mt-1 font-semibold text-[#141815]">Surplus Batches</p>
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#666666]">
+                PICKUPS
+              </p>
+              <p className="mt-1 font-semibold tracking-[0.015em] text-[#0A0A0A]">Surplus Batches</p>
             </div>
-            <ArrowRight size={16} strokeWidth={1.75} className="text-[#14532D]" />
+            <ArrowRight size={16} strokeWidth={1.6} className="shrink-0 text-[#2563EB]" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
-          <section className="border border-[#E2EBE5] bg-[#FFFFFF]">
-            <div className="flex items-center justify-between border-b border-[#E2EBE5] bg-[#EDF5F0] px-5 py-3.5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
-                WEDDING EVENTS
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <section className="overflow-hidden rounded-sm border border-[#E0E0E0] bg-white">
+            <div className="flex items-center justify-between border-b border-[#EAEAEA] bg-[#FAFAFA] px-5 py-3.5">
+              <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#0A0A0A]">
+                EVENTS
               </h2>
               <Link
                 href="/host/events"
-                className="font-mono text-xs font-semibold text-[#14532D] hover:underline"
+                className="font-mono text-xs text-[#525252] hover:text-[#0A0A0A] hover:underline"
               >
-                All Events →
+                All Events
               </Link>
             </div>
             {loading ? (
               <div className="p-4">
-                <BatchGridSkeleton count={1} className="md:grid-cols-1 lg:grid-cols-1" />
+                <FlatBatchGridSkeleton count={1} className="md:grid-cols-1 lg:grid-cols-1" />
               </div>
             ) : events.length === 0 ? (
-              <EmptyState
+              <FlatEmptyState
                 icon={CalendarDays}
                 kicker="NO EVENTS"
-                title="No wedding events registered"
-                description="Create your first winter wedding event to simulate headcount and trigger surplus pickup."
+                title="No events registered"
+                description="Create your first event to log guest turnout and share surplus meals."
                 action={
                   <Link
                     href="/host/events"
                     className={cn(
-                      BRAND_PRIMARY_BTN_CLASS,
+                      PRIMARY_BTN_CLASS,
                       'inline-flex h-9 items-center px-4 font-mono text-xs',
                     )}
                   >
-                    + Create Event
+                    + New Event
                   </Link>
                 }
                 className="border-0"
               />
             ) : (
-              <div className="divide-y divide-[#E2EBE5]">
+              <div className="divide-y divide-[#EAEAEA]">
                 {events.map((evt) => (
                   <div
                     key={evt.eventId}
                     className="flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-[#141815]">{evt.name}</p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-[#526057]">
-                        <MapPin size={12} strokeWidth={1.75} className="text-[#14532D]" />
-                        {evt.venue} · {evt.city}
+                      <p className="truncate font-semibold text-[#0A0A0A]">{evt.name}</p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#525252]">
+                        <MapPin size={12} strokeWidth={1.6} className="shrink-0 text-[#16A34A]" />
+                        {evt.venue}, {evt.city}
                       </p>
                     </div>
                     <Link
                       href={`/host/${encodeURIComponent(evt.eventId)}`}
-                      className={cn(
-                        BRAND_PRIMARY_BTN_CLASS,
-                        'shrink-0 px-3 py-1.5 text-center font-mono text-xs',
-                      )}
+                      className={cn(PRIMARY_BTN_CLASS, 'h-8 shrink-0 px-3 font-mono text-xs')}
                     >
-                      Surplus Console →
+                      Manage Event
                     </Link>
                   </div>
                 ))}
@@ -254,32 +260,32 @@ function HostOverviewContent() {
             )}
           </section>
 
-          <section className="border border-[#E2EBE5] bg-[#FFFFFF]">
-            <div className="flex items-center justify-between border-b border-[#E2EBE5] bg-[#EDF5F0] px-5 py-3.5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#141815]">
+          <section className="overflow-hidden rounded-sm border border-[#E0E0E0] bg-white">
+            <div className="flex items-center justify-between border-b border-[#EAEAEA] bg-[#FAFAFA] px-5 py-3.5">
+              <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#0A0A0A]">
                 OPEN SURPLUS BATCHES
               </h2>
               <Link
                 href="/host/batches"
-                className="font-mono text-xs font-semibold text-[#14532D] hover:underline"
+                className="font-mono text-xs text-[#525252] hover:text-[#0A0A0A] hover:underline"
               >
-                All Batches →
+                All Batches
               </Link>
             </div>
             {loading ? (
               <div className="p-4">
-                <BatchGridSkeleton count={1} className="md:grid-cols-1 lg:grid-cols-1" />
+                <FlatBatchGridSkeleton count={1} className="md:grid-cols-1 lg:grid-cols-1" />
               </div>
             ) : batches.length === 0 ? (
-              <EmptyState
+              <FlatEmptyState
                 icon={Package}
                 kicker="NO OPEN BATCHES"
-                title="No AVAILABLE or ESCALATED batches"
-                description="Trigger surplus pickup from any active event console to dispatch SES & SNS alerts."
+                title="No available or escalated batches"
+                description="Trigger surplus pickup from any event console to alert partner NGOs."
                 className="border-0"
               />
             ) : (
-              <div className="divide-y divide-[#E2EBE5]">
+              <div className="divide-y divide-[#EAEAEA]">
                 {batches.map((batch) => (
                   <div
                     key={batch.batchId}
@@ -288,22 +294,19 @@ function HostOverviewContent() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <StatusBadge status={batch.status} />
-                        <span className="font-mono text-xs font-bold text-[#141815]">
+                        <span className="font-mono text-xs font-semibold text-[#0A0A0A]">
                           {batch.totalKg} kg
                         </span>
                       </div>
-                      <p className="mt-1 truncate text-sm font-semibold text-[#141815]">
+                      <p className="mt-1 truncate text-sm font-medium text-[#0A0A0A]">
                         {batch.venue}
                       </p>
                     </div>
                     <Link
                       href={`/claim/${encodeURIComponent(batch.batchId)}`}
-                      className={cn(
-                        BRAND_SECONDARY_BTN_CLASS,
-                        'shrink-0 px-3 py-1.5 text-center font-mono text-xs',
-                      )}
+                      className={cn(SECONDARY_BTN_CLASS, 'h-8 shrink-0 px-3 font-mono text-xs')}
                     >
-                      Claim Portal →
+                      Claim Portal
                     </Link>
                   </div>
                 ))}
@@ -321,7 +324,7 @@ export default function HostOverviewPage() {
     <Suspense
       fallback={
         <div className="w-full px-4 py-6 sm:px-6 lg:px-10">
-          <KpiStripSkeleton columns={4} />
+          <FlatKpiSkeleton columns={4} />
         </div>
       }
     >

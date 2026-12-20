@@ -1,6 +1,15 @@
-export type SurplusBatchStatus = 'AVAILABLE' | 'ESCALATED' | 'CLAIMED' | 'EXPIRED';
+export type SurplusBatchStatus = 'AVAILABLE' | 'ESCALATED' | 'CLAIMED' | 'DELIVERED' | 'EXPIRED';
+
+export type EventStatus = 'ACTIVE' | 'SURPLUS_ACTIVE' | 'DELIVERED';
 
 export type NgoTier = 'PRIMARY' | 'BACKUP';
+
+export interface CancellationHistoryEntry {
+  ngoId: string;
+  ngoName?: string;
+  cancelledAt: string;
+  reason?: string;
+}
 
 export interface GeoPoint {
   lat: number;
@@ -29,6 +38,8 @@ export interface Event {
   actualHeadcount?: number;
   tempC?: number;
   plannedItems: PlannedFoodItem[];
+  activeBatchId?: string;
+  status?: EventStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,6 +60,11 @@ export interface SurplusBatch {
   claimedByNgoId?: string;
   claimedByNgoName?: string;
   claimedAt?: string;
+  deliveredAt?: string;
+  excludedNgoIds?: string[];
+  cancellationHistory?: CancellationHistoryEntry[];
+  notifiedNgoIds?: string[];
+  escalatedNgoIds?: string[];
   executionArn?: string;
   createdAt: string;
   updatedAt: string;

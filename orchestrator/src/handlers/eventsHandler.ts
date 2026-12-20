@@ -26,13 +26,21 @@ import {
   requirePathParam,
 } from '../lib/http.js';
 import { calculateSuggestedSurplus } from '../lib/portionMath.js';
-import type { Event, PlannedFoodItem } from '../types/models.js';
+import type { Event, PlannedFoodItem, SurplusBatch } from '../types/models.js';
 
 type EventRecord = Event & DynamoRecordKey & Required<DynamoGsiKey> & Record<string, unknown>;
+type SurplusBatchRecord = SurplusBatch & DynamoRecordKey & DynamoGsiKey & Record<string, unknown>;
+
+const MAX_PLANNED_ITEMS = 50;
+const MAX_HEADCOUNT = 100000;
+const MAX_PREPARED_KG = 50000;
 
 function parsePlannedItems(value: unknown): PlannedFoodItem[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new HttpError(400, 'plannedItems must be a non-empty array.');
+  }
+  if (value.length > MAX_PLANNED_ITEMS) {
+    throw new HttpError(400, `plannedItems must contain at most ${MAX_PLANNED_ITEMS} items.`);
   }
 
   return value.map((item, idx) => {
@@ -40,11 +48,19 @@ function parsePlannedItems(value: unknown): PlannedFoodItem[] {
       throw new HttpError(400, `plannedItems[${idx}] must be an object.`);
     }
     const { name, preparedKg, isVeg } = item as Record<string, unknown>;
-    if (typeof name !== 'string' || !name.trim()) {
-      throw new HttpError(400, `plannedItems[${idx}].name must be a non-empty string.`);
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
+      throw new HttpError(400, `plannedItems[${idx}].name must be a non-empty string (max 120 chars).`);
     }
-    if (typeof preparedKg !== 'number' || !Number.isFinite(preparedKg) || preparedKg < 0) {
-      throw new HttpError(400, `plannedItems[${idx}].preparedKg must be a non-negative number.`);
+    if (
+      typeof preparedKg !== 'number' ||
+      !Number.isFinite(preparedKg) ||
+      preparedKg < 0 ||
+      preparedKg > MAX_PREPARED_KG
+    ) {
+      throw new HttpError(
+        400,
+        `plannedItems[${idx}].preparedKg must be between 0 and ${MAX_PREPARED_KG}.`,
+      );
     }
     if (typeof isVeg !== 'boolean') {
       throw new HttpError(400, `plannedItems[${idx}].isVeg must be a boolean.`);
@@ -55,33 +71,34 @@ function parsePlannedItems(value: unknown): PlannedFoodItem[] {
 
 function parseOptionalHeadcount(value: unknown, field: string): number | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-    throw new HttpError(400, `${field} must be a non-negative number.`);
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > MAX_HEADCOUNT) {
+    throw new HttpError(400, `${field} must be between 0 and ${MAX_HEADCOUNT}.`);
   }
   return value;
 }
 
 function parseOptionalTempC(value: unknown): number | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new HttpError(400, 'tempC must be a finite number.');
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < -40 || value > 60) {
+    throw new HttpError(400, 'tempC must be between -40 and 60.');
   }
   return value;
 }
 
 async function handleCreateEvent(rawBody: string | undefined) {
   const body = parseJsonBody<Record<string, unknown>>(rawBody);
-  const name = requireNonEmptyString(body.name, 'name');
-  const venue = requireNonEmptyString(body.venue, 'venue');
-  const city = requireNonEmptyString(body.city, 'city');
+  const name = requireNonEmptyString(body.name, 'name', 160);
+  const venue = requireNonEmptyString(body.venue, 'venue', 200);
+  const city = requireNonEmptyString(body.city, 'city', 100);
   const location = parseGeoPoint(body.location);
 
   if (
     typeof body.expectedHeadcount !== 'number' ||
     !Number.isFinite(body.expectedHeadcount) ||
-    body.expectedHeadcount <= 0
+    body.expectedHeadcount <= 0 ||
+    body.expectedHeadcount > MAX_HEADCOUNT
   ) {
-    throw new HttpError(400, 'expectedHeadcount must be a positive number.');
+    throw new HttpError(400, `expectedHeadcount must be between 1 and ${MAX_HEADCOUNT}.`);
   }
 
   const actualHeadcount = parseOptionalHeadcount(body.actualHeadcount, 'actualHeadcount');
@@ -148,7 +165,15 @@ async function handleGetEvent(eventIdParam: string | undefined) {
     record.tempC,
   );
 
-  return jsonResponse(200, { event: cleanEvent, suggestedSurplus });
+  let activeBatch: ReturnType<typeof stripDynamoKeys<SurplusBatchRecord>> | null = null;
+  if (typeof record.activeBatchId === 'string' && record.activeBatchId.trim()) {
+    const batchRecord = await getRecord<SurplusBatchRecord>(Keys.batch(record.activeBatchId.trim()));
+    if (batchRecord) {
+      activeBatch = stripDynamoKeys(batchRecord);
+    }
+  }
+
+  return jsonResponse(200, { event: cleanEvent, suggestedSurplus, activeBatch });
 }
 
 async function handleUpdateEvent(eventIdParam: string | undefined, rawBody: string | undefined) {
@@ -160,10 +185,12 @@ async function handleUpdateEvent(eventIdParam: string | undefined, rawBody: stri
     throw new HttpError(404, `Event ${eventId} not found.`);
   }
 
-  const name = body.name !== undefined ? requireNonEmptyString(body.name, 'name') : existing.name;
+  const name =
+    body.name !== undefined ? requireNonEmptyString(body.name, 'name', 160) : existing.name;
   const venue =
-    body.venue !== undefined ? requireNonEmptyString(body.venue, 'venue') : existing.venue;
-  const city = body.city !== undefined ? requireNonEmptyString(body.city, 'city') : existing.city;
+    body.venue !== undefined ? requireNonEmptyString(body.venue, 'venue', 200) : existing.venue;
+  const city =
+    body.city !== undefined ? requireNonEmptyString(body.city, 'city', 100) : existing.city;
   const location = body.location !== undefined ? parseGeoPoint(body.location) : existing.location;
 
   let expectedHeadcount = existing.expectedHeadcount;
@@ -171,9 +198,10 @@ async function handleUpdateEvent(eventIdParam: string | undefined, rawBody: stri
     if (
       typeof body.expectedHeadcount !== 'number' ||
       !Number.isFinite(body.expectedHeadcount) ||
-      body.expectedHeadcount <= 0
+      body.expectedHeadcount <= 0 ||
+      body.expectedHeadcount > MAX_HEADCOUNT
     ) {
-      throw new HttpError(400, 'expectedHeadcount must be a positive number.');
+      throw new HttpError(400, `expectedHeadcount must be between 1 and ${MAX_HEADCOUNT}.`);
     }
     expectedHeadcount = body.expectedHeadcount;
   }

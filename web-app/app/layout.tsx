@@ -1,8 +1,6 @@
 import { Analytics } from '@vercel/analytics/next';
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
-import { Footer } from '@/components/Footer';
-import { Navbar } from '@/components/Navbar';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -13,25 +11,23 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'DaawatDrop — Zero Waste for Winter Feasts',
+  title: 'DaawatDrop: Fresh Surplus Food Rescue for Jabalpur',
   description:
-    'Real-time winter surplus food rescue orchestrated on AWS for Jabalpur using Step Functions, DynamoDB, and SNS.',
+    'Coordinating fresh surplus food from weddings and large gatherings to verified local NGOs across Jabalpur before it spoils.',
   icons: {
     icon: '/dd_logo.png',
   },
 };
 
-export const viewport: Viewport = { colorScheme: 'light', themeColor: '#F9FCFA' };
+export const viewport: Viewport = { colorScheme: 'light', themeColor: '#FFFFFF' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="scroll-smooth bg-[#F9FCFA]">
+    <html lang="en" className="scroll-smooth bg-white">
       <body
-        className={`${inter.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col overflow-x-hidden bg-[#F9FCFA] font-sans text-[#141815] antialiased`}
+        className={`${inter.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col overflow-x-hidden bg-white font-sans text-[#0A0A0A] antialiased`}
       >
-        <Navbar />
         <div className="flex-1">{children}</div>
-        <Footer />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

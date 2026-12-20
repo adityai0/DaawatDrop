@@ -21,6 +21,7 @@ const VALID_BATCH_STATUSES = new Set<SurplusBatchStatus>([
   'AVAILABLE',
   'ESCALATED',
   'CLAIMED',
+  'DELIVERED',
   'EXPIRED',
 ]);
 const DEFAULT_CITY = process.env.DEFAULT_CITY ?? 'Jabalpur';
@@ -38,7 +39,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     if (!VALID_BATCH_STATUSES.has(rawStatus)) {
       throw new HttpError(
         400,
-        `Invalid status "${rawStatus}". Expected one of AVAILABLE, ESCALATED, CLAIMED, EXPIRED.`,
+        `Invalid status "${rawStatus}". Expected one of AVAILABLE, ESCALATED, CLAIMED, DELIVERED, EXPIRED.`,
       );
     }
 

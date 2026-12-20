@@ -20,6 +20,7 @@ import {
   HttpError,
   handleHttpError,
   jsonResponse,
+  parseEmailAddress,
   parseGeoPoint,
   parseJsonBody,
   requireNonEmptyString,
@@ -44,11 +45,8 @@ function parseNgoTier(value: unknown): NgoTier {
 
 function parseOptionalEmail(value: unknown): string | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== 'string') {
-    throw new HttpError(400, 'contactEmail must be a string.');
-  }
-  const trimmed = value.trim();
-  return trimmed ? trimmed : undefined;
+  if (typeof value === 'string' && !value.trim()) return undefined;
+  return parseEmailAddress(value, 'contactEmail');
 }
 
 function parseOptionalBoolean(value: unknown, field: string, defaultValue: boolean): boolean {
@@ -61,11 +59,11 @@ function parseOptionalBoolean(value: unknown, field: string, defaultValue: boole
 
 async function handleCreateNgo(rawBody: string | undefined) {
   const body = parseJsonBody<Record<string, unknown>>(rawBody);
-  const name = requireNonEmptyString(body.name, 'name');
-  const city = requireNonEmptyString(body.city, 'city');
+  const name = requireNonEmptyString(body.name, 'name', 160);
+  const city = requireNonEmptyString(body.city, 'city', 100);
   const tier = parseNgoTier(body.tier);
   const location = parseGeoPoint(body.location);
-  const contactPhone = requireNonEmptyString(body.contactPhone, 'contactPhone');
+  const contactPhone = requireNonEmptyString(body.contactPhone, 'contactPhone', 32);
   const contactEmail = parseOptionalEmail(body.contactEmail);
   const isActive = parseOptionalBoolean(body.isActive, 'isActive', true);
 
@@ -125,13 +123,15 @@ async function handleUpdateNgo(ngoIdParam: string | undefined, rawBody: string |
     throw new HttpError(404, `NGO ${ngoId} not found.`);
   }
 
-  const name = body.name !== undefined ? requireNonEmptyString(body.name, 'name') : existing.name;
-  const city = body.city !== undefined ? requireNonEmptyString(body.city, 'city') : existing.city;
+  const name =
+    body.name !== undefined ? requireNonEmptyString(body.name, 'name', 160) : existing.name;
+  const city =
+    body.city !== undefined ? requireNonEmptyString(body.city, 'city', 100) : existing.city;
   const tier = body.tier !== undefined ? parseNgoTier(body.tier) : existing.tier;
   const location = body.location !== undefined ? parseGeoPoint(body.location) : existing.location;
   const contactPhone =
     body.contactPhone !== undefined
-      ? requireNonEmptyString(body.contactPhone, 'contactPhone')
+      ? requireNonEmptyString(body.contactPhone, 'contactPhone', 32)
       : existing.contactPhone;
   const isActive = parseOptionalBoolean(body.isActive, 'isActive', existing.isActive);
 
@@ -161,7 +161,7 @@ async function handleUpdateNgo(ngoIdParam: string | undefined, rawBody: string |
       removeClauses.push('contactEmail');
     } else if (typeof body.contactEmail === 'string') {
       setClauses.push('contactEmail = :contactEmail');
-      expressionValues[':contactEmail'] = body.contactEmail.trim();
+      expressionValues[':contactEmail'] = parseEmailAddress(body.contactEmail, 'contactEmail');
     } else {
       throw new HttpError(400, 'contactEmail must be a string or null.');
     }

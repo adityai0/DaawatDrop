@@ -7,8 +7,8 @@ s3_prefix = "daawat-drop-orchestrator"
 region = "ap-south-1"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
-disable_rollback = true
-parameter_overrides = "StageName=\"dev\""
+disable_rollback = false
+parameter_overrides = "StageName=\"dev\" FrontendBaseUrl=\"https://daawatdrop.vercel.app\""
 image_repositories = []
 
 [default.global.parameters]

@@ -6,28 +6,34 @@ export const STATUS_STYLES: Record<
   { badge: string; dot: string; label: string; hex: string }
 > = {
   AVAILABLE: {
-    badge: 'border-[#14532D]/25 bg-[#EAF4EC] text-[#14532D]',
-    dot: 'bg-[#14532D] animate-pulse',
+    badge: 'border-[#16A34A]/35 bg-white text-[#16A34A]',
+    dot: 'bg-[#16A34A] animate-pulse',
     label: 'AVAILABLE',
-    hex: '#14532D',
+    hex: '#16A34A',
   },
   ESCALATED: {
-    badge: 'border-amber-700/25 bg-amber-50 text-amber-800',
-    dot: 'bg-amber-700 animate-pulse',
+    badge: 'border-amber-600/35 bg-white text-amber-700',
+    dot: 'bg-amber-600 animate-pulse',
     label: 'ESCALATED',
-    hex: '#B45309',
+    hex: '#D97706',
   },
   CLAIMED: {
-    badge: 'border-[#141815]/20 bg-[#141815] text-[#F9FCFA]',
-    dot: 'bg-[#F9FCFA]',
+    badge: 'border-[#0A0A0A] bg-[#0A0A0A] text-white',
+    dot: 'bg-white',
     label: 'CLAIMED',
-    hex: '#141815',
+    hex: '#0A0A0A',
+  },
+  DELIVERED: {
+    badge: 'border-[#15803D]/35 bg-[#F0FDF4] text-[#15803D]',
+    dot: 'bg-[#15803D]',
+    label: 'DELIVERED',
+    hex: '#15803D',
   },
   EXPIRED: {
-    badge: 'border-rose-700/25 bg-rose-50 text-rose-800',
-    dot: 'bg-rose-700',
+    badge: 'border-rose-600/35 bg-white text-rose-700',
+    dot: 'bg-rose-600',
     label: 'EXPIRED',
-    hex: '#BE123C',
+    hex: '#E11D48',
   },
 };
 
@@ -42,12 +48,12 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider',
+        'inline-flex shrink-0 items-center gap-2 rounded-sm border px-3 py-1.5 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.12em] whitespace-nowrap',
         style.badge,
         className,
       )}
     >
-      <span className={cn('size-1.5', style.dot)} />
+      <span className={cn('size-1.5 rounded-full', style.dot)} />
       {style.label}
     </span>
   );
@@ -57,10 +63,10 @@ export function NgoTierBadge({ tier }: { tier: NgoTier }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-sm border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider',
+        'inline-flex shrink-0 items-center rounded-sm border px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.12em] whitespace-nowrap',
         tier === 'PRIMARY'
-          ? 'border-[#14532D]/25 bg-[#EAF4EC] text-[#14532D]'
-          : 'border-[#E2EBE5] bg-[#EDF5F0] text-[#526057]',
+          ? 'border-[#16A34A]/35 bg-white text-[#16A34A]'
+          : 'border-[#D4D4D8] bg-[#FAFAFA] text-[#525252]',
       )}
     >
       {tier}

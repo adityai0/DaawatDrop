@@ -5,6 +5,7 @@
 import {
   SFNClient,
   StartExecutionCommand,
+  StopExecutionCommand,
   type StartExecutionCommandInput,
 } from '@aws-sdk/client-sfn';
 
@@ -17,6 +18,7 @@ export interface StartRescueWorkflowInput {
   city: string;
   venue: string;
   waitSeconds: number;
+  maxEscalationCount?: number;
   eventId?: string;
   estimatedServings?: number;
   notifiedCount?: number;
@@ -55,4 +57,34 @@ export async function startRescueWorkflow(
     executionArn: res.executionArn ?? '',
     stubbed: false,
   };
+}
+
+/**
+ * Best-effort stop for an active Step Functions rescue execution.
+ * Swallows already-completed/missing execution errors so lifecycle transitions never fail on stop.
+ */
+export async function stopRescueWorkflow(
+  executionArn?: string,
+  cause = 'Stopped by host action',
+): Promise<boolean> {
+  const trimmed = executionArn?.trim();
+  if (!trimmed) {
+    return false;
+  }
+
+  try {
+    await sfnClient.send(
+      new StopExecutionCommand({
+        executionArn: trimmed,
+        cause,
+      }),
+    );
+    return true;
+  } catch (error) {
+    console.warn('[sfn] Best-effort StopExecution failed', {
+      executionArn: trimmed,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
 }
