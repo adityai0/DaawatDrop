@@ -85,7 +85,10 @@ export function BatchGridSkeleton({
     <div
       aria-busy="true"
       aria-label="Loading surplus batches"
-      className={cn('grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6', className)}
+      className={cn(
+        'grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6',
+        className,
+      )}
     >
       {Array.from({ length: count }).map((_, idx) => (
         <div key={idx} className="border border-[#E2EBE5] bg-[#FFFFFF] p-4 sm:p-5 lg:p-6">

@@ -40,9 +40,7 @@ Globals:
         CLAIM_LINK_SECRET: !Ref ClaimLinkSecret
 
 Resources:
-  # ---------------------------------------------------------------------------
   # HTTP API Gateway (v2 payload format matching APIGatewayProxyHandlerV2)
-  # ---------------------------------------------------------------------------
   DaawatDropApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -65,9 +63,7 @@ Resources:
           - Content-Type
           - Authorization
 
-  # ---------------------------------------------------------------------------
   # DynamoDB Table (10 RCU / 10 WCU total across table + GSI1 — within AWS Free Tier)
-  # ---------------------------------------------------------------------------
   DaawatDropTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -103,9 +99,7 @@ Resources:
             ReadCapacityUnits: 5
             WriteCapacityUnits: 5
 
-  # ---------------------------------------------------------------------------
   # Step Functions State Machine (Surplus Rescue & Escalation Orchestration)
-  # ---------------------------------------------------------------------------
   SurplusRescueStateMachine:
     Type: AWS::Serverless::StateMachine
     Properties:
@@ -124,9 +118,7 @@ Resources:
                 - dynamodb:UpdateItem
               Resource: !GetAtt DaawatDropTable.Arn
 
-  # ---------------------------------------------------------------------------
   # Lambda Functions (compiled TypeScript handlers in dist/handlers/)
-  # ---------------------------------------------------------------------------
   EventsFunction:
     Type: AWS::Serverless::Function
     Properties:

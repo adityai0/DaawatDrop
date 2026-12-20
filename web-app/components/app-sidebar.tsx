@@ -104,7 +104,9 @@ export function AppSidebar() {
                 className="size-7 shrink-0 rounded-sm object-contain"
               />
               <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-sm font-semibold tracking-[0.03em] text-[#0A0A0A]">DaawatDrop</span>
+                <span className="truncate text-sm font-semibold tracking-[0.03em] text-[#0A0A0A]">
+                  DaawatDrop
+                </span>
                 <span className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-[#525252]">
                   Host Console
                 </span>

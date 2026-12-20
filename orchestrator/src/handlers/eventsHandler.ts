@@ -49,7 +49,10 @@ function parsePlannedItems(value: unknown): PlannedFoodItem[] {
     }
     const { name, preparedKg, isVeg } = item as Record<string, unknown>;
     if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
-      throw new HttpError(400, `plannedItems[${idx}].name must be a non-empty string (max 120 chars).`);
+      throw new HttpError(
+        400,
+        `plannedItems[${idx}].name must be a non-empty string (max 120 chars).`,
+      );
     }
     if (
       typeof preparedKg !== 'number' ||
@@ -167,7 +170,9 @@ async function handleGetEvent(eventIdParam: string | undefined) {
 
   let activeBatch: ReturnType<typeof stripDynamoKeys<SurplusBatchRecord>> | null = null;
   if (typeof record.activeBatchId === 'string' && record.activeBatchId.trim()) {
-    const batchRecord = await getRecord<SurplusBatchRecord>(Keys.batch(record.activeBatchId.trim()));
+    const batchRecord = await getRecord<SurplusBatchRecord>(
+      Keys.batch(record.activeBatchId.trim()),
+    );
     if (batchRecord) {
       activeBatch = stripDynamoKeys(batchRecord);
     }

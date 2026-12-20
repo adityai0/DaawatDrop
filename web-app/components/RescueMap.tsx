@@ -44,8 +44,8 @@ export interface RescueMapProps {
 const DEFAULT_JABALPUR_CENTER: GeoPoint = { lat: 23.1686, lng: 79.9339 };
 const CARTO_API_KEY = (process.env.NEXT_PUBLIC_CARTO_API_KEY ?? '').trim();
 
-const FONT_MONO = "var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace";
-const FONT_SANS = "var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif";
+const FONT_MONO = 'var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace';
+const FONT_SANS = 'var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif';
 
 const BATCH_STATUS_META: Record<
   SurplusBatchStatus,
@@ -225,7 +225,9 @@ function buildEventPopupHtml(evt: Event): string {
   const topDishes = (evt.plannedItems ?? []).slice(0, 3);
   const dishSummary =
     topDishes.length > 0
-      ? topDishes.map((d) => `${escapeHtml(d.name)} (${escapeHtml(String(d.preparedKg))} kg)`).join(', ')
+      ? topDishes
+          .map((d) => `${escapeHtml(d.name)} (${escapeHtml(String(d.preparedKg))} kg)`)
+          .join(', ')
       : '';
 
   return `<div style="min-width:224px;font-family:${FONT_SANS};color:#0A0A0A;">
@@ -337,8 +339,12 @@ export default function RescueMap({
       : null;
   const focusedNgoLat = isValidGeoPoint(focusedNgo?.location) ? focusedNgo.location.lat : null;
   const focusedNgoLng = isValidGeoPoint(focusedNgo?.location) ? focusedNgo.location.lng : null;
-  const focusedVenueLat = isValidGeoPoint(focusedBatch?.location) ? focusedBatch.location.lat : null;
-  const focusedVenueLng = isValidGeoPoint(focusedBatch?.location) ? focusedBatch.location.lng : null;
+  const focusedVenueLat = isValidGeoPoint(focusedBatch?.location)
+    ? focusedBatch.location.lat
+    : null;
+  const focusedVenueLng = isValidGeoPoint(focusedBatch?.location)
+    ? focusedBatch.location.lng
+    : null;
 
   const routeKey =
     isFocusedMode &&
@@ -430,9 +436,7 @@ export default function RescueMap({
     const container = containerRef.current;
     if (!container || mapRef.current) return;
 
-    const initialCenter = isValidGeoPoint(focusedBatch?.location)
-      ? focusedBatch.location
-      : center;
+    const initialCenter = isValidGeoPoint(focusedBatch?.location) ? focusedBatch.location : center;
 
     const map = L.map(container, {
       center: [initialCenter.lat, initialCenter.lng],
@@ -695,8 +699,10 @@ export default function RescueMap({
             : [];
 
     const activeReferencePoint: GeoPoint | null =
-      batches.find((b) => (b.status === 'AVAILABLE' || b.status === 'ESCALATED') && isValidGeoPoint(b.location))
-        ?.location ??
+      batches.find(
+        (b) =>
+          (b.status === 'AVAILABLE' || b.status === 'ESCALATED') && isValidGeoPoint(b.location),
+      )?.location ??
       events.find((e) => isValidGeoPoint(e.location))?.location ??
       null;
 
@@ -801,7 +807,11 @@ export default function RescueMap({
     <div className="w-full overflow-hidden rounded-sm border border-[#E5E5E5] bg-white">
       {renderFilterBar && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E5] bg-[#FAFAFA] px-3.5 py-2.5 sm:px-4">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter map pins">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="tablist"
+            aria-label="Filter map pins"
+          >
             {filters.map((filter) => {
               const active = activeFilter === filter.id;
               return (
@@ -881,7 +891,8 @@ export default function RescueMap({
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[450] rounded-sm border border-[#E5E5E5] bg-white/95 px-2.5 py-1.5 font-mono text-xs font-medium tabular-nums leading-none text-[#0A0A0A] shadow-sm">
             {resolvedRouteMeta.isRoadRoute && resolvedRouteMeta.durationMin !== null ? (
               <span>
-                {resolvedRouteMeta.distanceKm.toFixed(1)} km &middot; ~{resolvedRouteMeta.durationMin} min drive
+                {resolvedRouteMeta.distanceKm.toFixed(1)} km &middot; ~
+                {resolvedRouteMeta.durationMin} min drive
               </span>
             ) : (
               <span>~{resolvedRouteMeta.distanceKm.toFixed(1)} km straight-line</span>

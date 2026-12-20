@@ -68,7 +68,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       ? parseJsonBody<{ reason?: unknown; waitSeconds?: unknown }>(event.body)
       : {};
     const reason =
-      typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 240) : undefined;
+      typeof body.reason === 'string' && body.reason.trim()
+        ? body.reason.trim().slice(0, 240)
+        : undefined;
     const waitSeconds = resolveWaitSeconds(body.waitSeconds);
 
     const existing = await getRecord<SurplusBatchRecord>(Keys.batch(batchId));
@@ -133,7 +135,10 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     }
 
     const newEscalationCount = updated.escalationCount ?? existing.escalationCount + 1;
-    await stopRescueWorkflow(existing.executionArn, 'Pickup cancelled by host; re-escalating batch');
+    await stopRescueWorkflow(
+      existing.executionArn,
+      'Pickup cancelled by host; re-escalating batch',
+    );
 
     const [backupNgos, primaryNgos, parentEvent] = await Promise.all([
       queryByGsi<NgoRecord>(`NGO#${existing.city}`, 'BACKUP'),
@@ -149,9 +154,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       .map((ngo) => ({ ngo, email: getNgoEmail(ngo) }))
       .filter((entry): entry is { ngo: NgoRecord; email: string } => Boolean(entry.email));
 
-    const unnotifiedBackups = eligibleBackups.filter(
-      ({ ngo }) => !prevEscalatedSet.has(ngo.ngoId),
-    );
+    const unnotifiedBackups = eligibleBackups.filter(({ ngo }) => !prevEscalatedSet.has(ngo.ngoId));
 
     const eligiblePrimaries = primaryNgos
       .filter((ngo) => ngo.isActive !== false && !excludedSet.has(ngo.ngoId))
@@ -233,7 +236,8 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         const refreshed = await updateRecord<SurplusBatchRecord>({
           Key: Keys.batch(batchId),
           UpdateExpression: `SET ${setClauses.join(', ')}`,
-          ConditionExpression: '#status <> :claimed AND #status <> :delivered AND #status <> :expired',
+          ConditionExpression:
+            '#status <> :claimed AND #status <> :delivered AND #status <> :expired',
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: exprValues,
         });

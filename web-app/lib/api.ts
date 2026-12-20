@@ -77,9 +77,7 @@ export async function getEvents(): Promise<Event[]> {
   return res.events ?? [];
 }
 
-export async function getEvent(
-  eventId: string,
-): Promise<{
+export async function getEvent(eventId: string): Promise<{
   event: Event;
   suggestedSurplus: SuggestedSurplusResult;
   activeBatch?: SurplusBatch | null;

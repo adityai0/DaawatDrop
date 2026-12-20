@@ -5,10 +5,10 @@ const EARTH_RADIUS_KM = 6371;
 export function isValidGeoPoint(point?: GeoPoint | null): point is GeoPoint {
   return Boolean(
     point &&
-      typeof point.lat === 'number' &&
-      typeof point.lng === 'number' &&
-      Number.isFinite(point.lat) &&
-      Number.isFinite(point.lng),
+    typeof point.lat === 'number' &&
+    typeof point.lng === 'number' &&
+    Number.isFinite(point.lat) &&
+    Number.isFinite(point.lng),
   );
 }
 

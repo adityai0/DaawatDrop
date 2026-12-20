@@ -18,9 +18,7 @@ function getClaimSecret(): string {
   const secret = process.env.CLAIM_LINK_SECRET?.trim() ?? '';
   if (process.env.AWS_LAMBDA_FUNCTION_NAME) {
     if (secret.length < 24) {
-      throw new Error(
-        'CLAIM_LINK_SECRET must be set to at least 24 characters in AWS Lambda.',
-      );
+      throw new Error('CLAIM_LINK_SECRET must be set to at least 24 characters in AWS Lambda.');
     }
     return secret;
   }
@@ -130,17 +128,17 @@ function formatPickupDeadline(value: string): string {
 function hasValidLocation(location?: GeoPoint): location is GeoPoint {
   return Boolean(
     location &&
-      typeof location.lat === 'number' &&
-      typeof location.lng === 'number' &&
-      Number.isFinite(location.lat) &&
-      Number.isFinite(location.lng),
+    typeof location.lat === 'number' &&
+    typeof location.lng === 'number' &&
+    Number.isFinite(location.lat) &&
+    Number.isFinite(location.lng),
   );
 }
 
 function buildHtmlEmail(params: SendSurplusEmailParams): string {
   const fontSans =
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-  const fontMono = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+  const fontMono = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 
   const statusBg = params.isEscalation ? '#FFFBEB' : '#F0FDF4';
   const statusBorder = params.isEscalation ? '#FDE68A' : '#BBF7D0';
@@ -397,10 +395,7 @@ function buildTextEmail(params: SendSurplusEmailParams): string {
           .join('\n')
       : `- Mixed surplus: ${params.totalKg} kg (~${params.estimatedServings} servings)`;
 
-  const lines = [
-    `DaawatDrop | BATCH ${params.batchId}`,
-    statusLabel,
-  ];
+  const lines = [`DaawatDrop | BATCH ${params.batchId}`, statusLabel];
 
   if (params.isEscalation && params.escalationReason?.trim()) {
     lines.push(params.escalationReason.trim());

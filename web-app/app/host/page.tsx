@@ -192,7 +192,9 @@ function HostOverviewContent() {
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#666666]">
                 PICKUPS
               </p>
-              <p className="mt-1 font-semibold tracking-[0.015em] text-[#0A0A0A]">Surplus Batches</p>
+              <p className="mt-1 font-semibold tracking-[0.015em] text-[#0A0A0A]">
+                Surplus Batches
+              </p>
             </div>
             <ArrowRight size={16} strokeWidth={1.6} className="shrink-0 text-[#2563EB]" />
           </Link>

@@ -256,8 +256,18 @@ export function ImpactMetricsGrid() {
 }
 
 export function LiveRescueMapSection() {
-  const { city, setCity, events, openBatches, ngos, loading, refreshing, error, lastSync, refresh } =
-    useLandingData();
+  const {
+    city,
+    setCity,
+    events,
+    openBatches,
+    ngos,
+    loading,
+    refreshing,
+    error,
+    lastSync,
+    refresh,
+  } = useLandingData();
 
   return (
     <div>

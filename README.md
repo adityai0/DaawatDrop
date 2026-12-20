@@ -38,21 +38,20 @@ During peak winter wedding and festive season across India, large events generat
 
 ## Architecture
 
-
 ![Architecture Diagram](./docs/architecture.png.png)
 
 The DaawatDrop backend executes the serverless event-driven architecture in AWS (ap-south-1, Mumbai). This is a combination of Next.js frontend and five Node.js 20.x AWS Lambda functions integrated through Amazon API Gateway (HTTP API) and three DynamoDB tables. Upon being triggered by hosts to initiate a surplus dispatch, AWS Step Function sends email notifications with HMAC signed URLs to Primary NGOs using Amazon Simple Email Service (SES), and the notification is escalated to Backup NGOs automatically in case of unclaimed batch after the wait window period. Single-NGO ownership is maintained via DynamoDB conditional write (ConditionExpression).
 
 ### AWS Services Used
 
-| Service | Purpose |
-| :--- | :--- |
-| **Vercel** | Hosts and deploys the Next.js (`web-app/`) frontend at `https://daawatdrop.vercel.app` |
-| **Amazon API Gateway (HTTP API v2)** | Throttled HTTP API connecting the web app to serverless Lambda handlers |
-| **AWS Lambda** | Stateless TypeScript handlers (`nodejs26.x`) for events, NGOs, surplus triggers, atomic claims, delivery, cancellation, and escalation |
-| **Amazon DynamoDB** | Single-table store (`DaawatDropTable` + `GSI1`) with `5 RCU / 5 WCU` each (`10 RCU / 10 WCU` total, Free-Tier friendly), transactions, and conditional writes |
-| **AWS Step Functions** | Orchestrates the stateful rescue lifecycle (`Wait -> Check -> Escalate / Deliver / Expire`) |
-| **Amazon SES** | Dispatches responsive HTML + plain-text pickup alerts containing HMAC-signed single-NGO claim links |
+| Service                              | Purpose                                                                                                                                                       |
+| :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Vercel**                           | Hosts and deploys the Next.js (`web-app/`) frontend at `https://daawatdrop.vercel.app`                                                                        |
+| **Amazon API Gateway (HTTP API v2)** | Throttled HTTP API connecting the web app to serverless Lambda handlers                                                                                       |
+| **AWS Lambda**                       | Stateless TypeScript handlers (`nodejs26.x`) for events, NGOs, surplus triggers, atomic claims, delivery, cancellation, and escalation                        |
+| **Amazon DynamoDB**                  | Single-table store (`DaawatDropTable` + `GSI1`) with `5 RCU / 5 WCU` each (`10 RCU / 10 WCU` total, Free-Tier friendly), transactions, and conditional writes |
+| **AWS Step Functions**               | Orchestrates the stateful rescue lifecycle (`Wait -> Check -> Escalate / Deliver / Expire`)                                                                   |
+| **Amazon SES**                       | Dispatches responsive HTML + plain-text pickup alerts containing HMAC-signed single-NGO claim links                                                           |
 
 ---
 
@@ -84,19 +83,19 @@ DaawatDrop/
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST / GET` | `/events` | Create or list events |
-| `GET / PUT / DELETE` | `/events/{eventId}` | Fetch event (+ `activeBatch` + `suggestedSurplus`), update, or delete |
-| `PATCH` | `/events/{eventId}/headcount` | Update live headcount and winter temperature |
-| `POST / GET` | `/ngos` | Register or list NGOs by `?city=...` (optional `&tier=PRIMARY\|BACKUP`) |
-| `GET / PUT / DELETE` | `/ngos/{ngoId}` | Fetch, update, or delete a partner NGO |
-| `GET` | `/surplus` | List batches by `?city=...&status=AVAILABLE\|ESCALATED\|CLAIMED\|DELIVERED\|EXPIRED` |
-| `POST` | `/surplus` | Create a surplus batch (`409` if event already has an active/delivered batch), email `PRIMARY` NGOs via SES, and start Step Functions |
-| `GET` | `/surplus/{batchId}` | Fetch live batch status, claim lock, and countdown metadata |
-| `POST` | `/surplus/{batchId}/claim` | Atomically claim a batch using a signed claim link (`401` missing `sig`, `403` invalid/excluded/inactive, `409` already claimed/expired) |
-| `POST` | `/surplus/{batchId}/deliver` | Mark a `CLAIMED` batch and its parent event `DELIVERED` and stop active escalation |
-| `POST` | `/surplus/{batchId}/cancel-and-escalate` | Release a `CLAIMED` pickup, exclude the released NGO, email next eligible backup/primary NGOs, and restart escalation |
+| Method               | Endpoint                                 | Description                                                                                                                              |
+| :------------------- | :--------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST / GET`         | `/events`                                | Create or list events                                                                                                                    |
+| `GET / PUT / DELETE` | `/events/{eventId}`                      | Fetch event (+ `activeBatch` + `suggestedSurplus`), update, or delete                                                                    |
+| `PATCH`              | `/events/{eventId}/headcount`            | Update live headcount and winter temperature                                                                                             |
+| `POST / GET`         | `/ngos`                                  | Register or list NGOs by `?city=...` (optional `&tier=PRIMARY\|BACKUP`)                                                                  |
+| `GET / PUT / DELETE` | `/ngos/{ngoId}`                          | Fetch, update, or delete a partner NGO                                                                                                   |
+| `GET`                | `/surplus`                               | List batches by `?city=...&status=AVAILABLE\|ESCALATED\|CLAIMED\|DELIVERED\|EXPIRED`                                                     |
+| `POST`               | `/surplus`                               | Create a surplus batch (`409` if event already has an active/delivered batch), email `PRIMARY` NGOs via SES, and start Step Functions    |
+| `GET`                | `/surplus/{batchId}`                     | Fetch live batch status, claim lock, and countdown metadata                                                                              |
+| `POST`               | `/surplus/{batchId}/claim`               | Atomically claim a batch using a signed claim link (`401` missing `sig`, `403` invalid/excluded/inactive, `409` already claimed/expired) |
+| `POST`               | `/surplus/{batchId}/deliver`             | Mark a `CLAIMED` batch and its parent event `DELIVERED` and stop active escalation                                                       |
+| `POST`               | `/surplus/{batchId}/cancel-and-escalate` | Release a `CLAIMED` pickup, exclude the released NGO, email next eligible backup/primary NGOs, and restart escalation                    |
 
 ---
 
@@ -124,6 +123,7 @@ sam deploy --parameter-overrides \
 ```
 
 > Notes:
+>
 > - `template.yaml` configures `DaawatDropTable` at `5 RCU / 5 WCU` and `GSI1` at `5 RCU / 5 WCU` (`10 RCU / 10 WCU` total within the Always Free Tier).
 > - `ClaimLinkSecret` has no default in `template.yaml` and must be at least 24 characters in AWS Lambda. Local non-Lambda dev still falls back to `http://localhost:3000` for `FRONTEND_BASE_URL`.
 

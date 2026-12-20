@@ -74,8 +74,7 @@ export const handler: Handler<EscalationTaskInput, EscalationTaskOutput> = async
       Key: Keys.batch(batchId),
       UpdateExpression:
         'SET #status = :escalated, escalationCount = if_not_exists(escalationCount, :zero) + :inc, GSI1PK = :gsiEscalated, updatedAt = :updatedAt',
-      ConditionExpression:
-        '#status <> :claimed AND #status <> :expired AND #status <> :delivered',
+      ConditionExpression: '#status <> :claimed AND #status <> :expired AND #status <> :delivered',
       ExpressionAttributeNames: {
         '#status': 'status',
       },

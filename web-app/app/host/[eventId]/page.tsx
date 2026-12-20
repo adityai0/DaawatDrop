@@ -442,8 +442,8 @@ function HostEventDashboardContent() {
                     : 'Partner NGOs have been alerted for pickup'}
                 </h2>
                 <p className="mt-1 text-sm text-[#525252]">
-                  {activeBatch.totalKg} kg ({activeBatch.estimatedServings} estimated meals) ready at{' '}
-                  {activeBatch.venue}. Duplicate triggers are locked while this batch is open.
+                  {activeBatch.totalKg} kg ({activeBatch.estimatedServings} estimated meals) ready
+                  at {activeBatch.venue}. Duplicate triggers are locked while this batch is open.
                 </p>
               </div>
               <Link
@@ -493,8 +493,9 @@ function HostEventDashboardContent() {
                   Confirm Release &amp; Escalation
                 </p>
                 <p className="mt-1 text-sm text-[#78350F]">
-                  This releases {activeBatch.claimedByNgoName ?? 'the current NGO'}, blocks them from
-                  reclaiming this batch, notifies the next eligible NGOs, and restarts escalation.
+                  This releases {activeBatch.claimedByNgoName ?? 'the current NGO'}, blocks them
+                  from reclaiming this batch, notifies the next eligible NGOs, and restarts
+                  escalation.
                 </p>
                 <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
                   <input

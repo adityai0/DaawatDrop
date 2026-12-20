@@ -1,7 +1,15 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { ArrowRight, Bell, CheckCircle2, ClipboardList, Clock, PhoneOff, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Bell,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  PhoneOff,
+  Users,
+} from 'lucide-react';
 import {
   HeroKpiStrip,
   ImpactMetricsGrid,
@@ -128,12 +136,13 @@ export default function LandingPage() {
                 <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
                   01 / PROBLEM
                 </span>
-                <span className="font-mono text-[11px] tracking-[0.12em] text-[#666666]">01 / 03</span>
+                <span className="font-mono text-[11px] tracking-[0.12em] text-[#666666]">
+                  01 / 03
+                </span>
               </div>
 
               <h2 className="mt-8 max-w-3xl text-[clamp(1.75rem,3.2vw,2.65rem)] font-semibold leading-[1.12] tracking-[0.005em] text-[#0A0A0A]">
-                Large gatherings leave good food behind because there is no fast way to hand it
-                off.
+                Large gatherings leave good food behind because there is no fast way to hand it off.
               </h2>
 
               <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -169,7 +178,9 @@ export default function LandingPage() {
                 <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
                   02 / SOLUTION
                 </span>
-                <span className="font-mono text-[11px] tracking-[0.12em] text-[#666666]">02 / 03</span>
+                <span className="font-mono text-[11px] tracking-[0.12em] text-[#666666]">
+                  02 / 03
+                </span>
               </div>
 
               <h2 className="mt-8 max-w-3xl text-[clamp(1.75rem,3.2vw,2.65rem)] font-semibold leading-[1.12] tracking-[0.005em] text-[#0A0A0A]">
@@ -211,7 +222,9 @@ export default function LandingPage() {
                 <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#525252]">
                   03 / IMPACT
                 </span>
-                <span className="font-mono text-[11px] tracking-[0.12em] text-[#666666]">03 / 03</span>
+                <span className="font-mono text-[11px] tracking-[0.12em] text-[#666666]">
+                  03 / 03
+                </span>
               </div>
 
               <div className="mt-8 max-w-3xl">

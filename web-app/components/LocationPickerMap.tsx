@@ -20,7 +20,7 @@ export interface LocationPickerMapProps {
 
 const DEFAULT_JABALPUR_CENTER: GeoPoint = { lat: 23.1686, lng: 79.9339 };
 const CARTO_API_KEY = (process.env.NEXT_PUBLIC_CARTO_API_KEY ?? '').trim();
-const FONT_MONO = "var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace";
+const FONT_MONO = 'var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace';
 
 function escapeHtml(value: string): string {
   return value
@@ -202,7 +202,9 @@ export default function LocationPickerMap({
   );
 
   return (
-    <div className={cn('space-y-2.5 rounded-sm border border-[#E5E5E5] bg-[#FAFAFA] p-3', className)}>
+    <div
+      className={cn('space-y-2.5 rounded-sm border border-[#E5E5E5] bg-[#FAFAFA] p-3', className)}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#0A0A0A]">
           Location Pin

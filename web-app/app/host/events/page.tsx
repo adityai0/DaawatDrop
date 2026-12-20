@@ -355,10 +355,7 @@ function HostEventsCrudContent() {
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className={cn(
-                                SECONDARY_BTN_CLASS,
-                                'h-8 px-2 font-mono text-[11px]',
-                              )}
+                              className={cn(SECONDARY_BTN_CLASS, 'h-8 px-2 font-mono text-[11px]')}
                             >
                               Cancel
                             </button>

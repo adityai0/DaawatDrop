@@ -198,7 +198,10 @@ function ClaimFeedContent() {
 
                 <Link
                   href={`/claim/${encodeURIComponent(batch.batchId)}`}
-                  className={cn(PRIMARY_BTN_CLASS, 'mt-4 h-10 w-full px-4 font-mono text-xs uppercase')}
+                  className={cn(
+                    PRIMARY_BTN_CLASS,
+                    'mt-4 h-10 w-full px-4 font-mono text-xs uppercase',
+                  )}
                 >
                   Open Claim Portal <ArrowRight size={14} strokeWidth={1.6} />
                 </Link>

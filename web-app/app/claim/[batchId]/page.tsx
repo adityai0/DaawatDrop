@@ -45,33 +45,34 @@ const RescueMap = dynamic(() => import('@/components/RescueMap'), {
 
 const ETA_PRESETS = [15, 30, 45, 60] as const;
 
-const STATUS_PILL_STYLES: Record<SurplusBatchStatus, { pill: string; dot: string; label: string }> = {
-  AVAILABLE: {
-    pill: 'border-[#16A34A]/40 bg-white text-[#16A34A]',
-    dot: 'bg-[#16A34A] animate-pulse',
-    label: 'AVAILABLE',
-  },
-  ESCALATED: {
-    pill: 'border-[#B45309]/40 bg-white text-[#B45309]',
-    dot: 'bg-[#B45309] animate-pulse',
-    label: 'ESCALATED',
-  },
-  CLAIMED: {
-    pill: 'border-[#0A0A0A] bg-[#0A0A0A] text-white',
-    dot: 'bg-white',
-    label: 'CLAIMED',
-  },
-  DELIVERED: {
-    pill: 'border-[#15803D]/40 bg-[#F0FDF4] text-[#15803D]',
-    dot: 'bg-[#15803D]',
-    label: 'DELIVERED',
-  },
-  EXPIRED: {
-    pill: 'border-[#EAEAEA] bg-[#FAFAFA] text-[#525252]',
-    dot: 'bg-[#525252]',
-    label: 'EXPIRED',
-  },
-};
+const STATUS_PILL_STYLES: Record<SurplusBatchStatus, { pill: string; dot: string; label: string }> =
+  {
+    AVAILABLE: {
+      pill: 'border-[#16A34A]/40 bg-white text-[#16A34A]',
+      dot: 'bg-[#16A34A] animate-pulse',
+      label: 'AVAILABLE',
+    },
+    ESCALATED: {
+      pill: 'border-[#B45309]/40 bg-white text-[#B45309]',
+      dot: 'bg-[#B45309] animate-pulse',
+      label: 'ESCALATED',
+    },
+    CLAIMED: {
+      pill: 'border-[#0A0A0A] bg-[#0A0A0A] text-white',
+      dot: 'bg-white',
+      label: 'CLAIMED',
+    },
+    DELIVERED: {
+      pill: 'border-[#15803D]/40 bg-[#F0FDF4] text-[#15803D]',
+      dot: 'bg-[#15803D]',
+      label: 'DELIVERED',
+    },
+    EXPIRED: {
+      pill: 'border-[#EAEAEA] bg-[#FAFAFA] text-[#525252]',
+      dot: 'bg-[#525252]',
+      label: 'EXPIRED',
+    },
+  };
 
 function ClaimStatusPill({ status }: { status: SurplusBatchStatus }) {
   const style = STATUS_PILL_STYLES[status];
@@ -90,7 +91,11 @@ function ClaimStatusPill({ status }: { status: SurplusBatchStatus }) {
 
 function ClaimPortalSkeleton() {
   return (
-    <main aria-busy="true" aria-label="Loading claim portal" className="min-h-screen w-full bg-white">
+    <main
+      aria-busy="true"
+      aria-label="Loading claim portal"
+      className="min-h-screen w-full bg-white"
+    >
       <div className="h-12 w-full border-b border-[#EAEAEA] bg-white px-4 sm:px-6 lg:px-10" />
       <div className="w-full px-4 py-6 sm:px-6 lg:px-10">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -274,7 +279,7 @@ function ClaimBatchPortalContent() {
   }, [volunteerLocation, activeNgo]);
 
   const isCustomOrigin = isValidGeoPoint(volunteerLocation);
-  const originDisplayName = isCustomOrigin ? 'your location' : activeNgo?.name ?? 'selected NGO';
+  const originDisplayName = isCustomOrigin ? 'your location' : (activeNgo?.name ?? 'selected NGO');
 
   const handleVolunteerLocationPicked = useCallback((point: GeoPoint) => {
     setVolunteerLocation(point);
@@ -358,14 +363,12 @@ function ClaimBatchPortalContent() {
     ? buildGoogleMapsDirectionsUrl(batch.location, effectiveOrigin)
     : '';
   const headlineTitle = parentEvent?.name?.trim() || batch.venue;
-  const venueLine = parentEvent?.name?.trim()
-    ? `${batch.venue}, ${batch.city}`
-    : batch.city;
+  const venueLine = parentEvent?.name?.trim() ? `${batch.venue}, ${batch.city}` : batch.city;
   const showSafetyDetails = Boolean(
     batch.pickupWindowEnd ||
-      parentEvent?.tempC !== undefined ||
-      parentEvent?.expectedHeadcount !== undefined ||
-      batch.escalationCount > 0,
+    parentEvent?.tempC !== undefined ||
+    parentEvent?.expectedHeadcount !== undefined ||
+    batch.escalationCount > 0,
   );
 
   return (
@@ -702,9 +705,17 @@ function ClaimBatchPortalContent() {
                   >
                     <div className="flex items-center gap-2">
                       {claimResponse.status === 200 ? (
-                        <CheckCircle2 size={15} strokeWidth={1.75} className="shrink-0 text-[#16A34A]" />
+                        <CheckCircle2
+                          size={15}
+                          strokeWidth={1.75}
+                          className="shrink-0 text-[#16A34A]"
+                        />
                       ) : claimResponse.status === 403 ? (
-                        <ShieldAlert size={15} strokeWidth={1.75} className="shrink-0 text-rose-700" />
+                        <ShieldAlert
+                          size={15}
+                          strokeWidth={1.75}
+                          className="shrink-0 text-rose-700"
+                        />
                       ) : (
                         <Lock size={15} strokeWidth={1.75} className="shrink-0 text-[#B45309]" />
                       )}

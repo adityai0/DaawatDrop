@@ -53,7 +53,13 @@ export default function HostLayout({ children }: Readonly<{ children: React.Reac
               </Suspense>
             </div>
 
-            <Link href="/" className={cn(SECONDARY_BTN_CLASS, 'h-8 shrink-0 px-3.5 font-mono text-[11px] tracking-[0.06em]')}>
+            <Link
+              href="/"
+              className={cn(
+                SECONDARY_BTN_CLASS,
+                'h-8 shrink-0 px-3.5 font-mono text-[11px] tracking-[0.06em]',
+              )}
+            >
               Back to Site
               <ArrowUpRight size={13} strokeWidth={1.6} />
             </Link>

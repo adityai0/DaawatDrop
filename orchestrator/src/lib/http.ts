@@ -63,11 +63,7 @@ export function requirePathParam(value: string | undefined, name: string): strin
   return trimmed;
 }
 
-export function requireNonEmptyString(
-  value: unknown,
-  field: string,
-  maxLength = 240,
-): string {
+export function requireNonEmptyString(value: unknown, field: string, maxLength = 240): string {
   if (typeof value !== 'string' || !value.trim()) {
     throw new HttpError(400, `${field} must be a non-empty string.`);
   }
